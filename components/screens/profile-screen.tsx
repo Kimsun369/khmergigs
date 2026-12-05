@@ -1,12 +1,13 @@
 "use client"
 
-import { Briefcase, Bookmark, LayoutGrid, MapPin, Pencil, ChevronRight } from "lucide-react"
+import { Briefcase, Bookmark, LayoutGrid, MapPin, Pencil, ChevronRight, Building2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useApp } from "@/components/app-provider"
 import { FIELDS, JOB_TYPES, LOCATIONS, labelFor } from "@/lib/options"
 import { trackEvent } from "@/lib/utils"
 import { t } from "@/lib/translation"
 import { LanguageToggle } from "@/components/language-toggle"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export function ProfileScreen() {
   const { preferences, editPreferences, savedJobIds, telegramUser, goTo, locale } = useApp()
@@ -31,7 +32,10 @@ export function ProfileScreen() {
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 pb-3 backdrop-blur [padding-top:calc(1.25rem+env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-bold text-foreground">{t("Profile", locale)}</h1>
-          <LanguageToggle />
+          <div className="flex items-center gap-1.5">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -125,6 +129,34 @@ export function ProfileScreen() {
             </span>
           </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </button>
+
+        {/* For Employers & Organizations */}
+        <button
+          type="button"
+          onClick={() => {
+            trackEvent("employer_portal_opened", { source: "profile" })
+            goTo("employer-portal")
+          }}
+          className="flex w-full items-center gap-3.5 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-all hover:bg-primary/10 active:scale-[0.99]"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-2xs">
+            <Building2 className="h-5 w-5" />
+          </span>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="block text-sm font-bold text-foreground truncate">
+                {locale === "km" ? "សម្រាប់ក្រុមហ៊ុន (ផ្សាយការងារ)" : "For Companies & Employers"}
+              </span>
+              <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
+                FREE
+              </span>
+            </div>
+            <span className="block text-xs text-muted-foreground mt-0.5 truncate">
+              {locale === "km" ? "គ្រប់គ្រងការងារ ផ្សាយការងារ និងមើលបេក្ខជន" : "Post jobs directly & reach candidates in Cambodia"}
+            </span>
+          </div>
+          <ChevronRight className="h-4 w-4 text-primary shrink-0" />
         </button>
 
         {/* App info */}

@@ -53,6 +53,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`light ${notoSansKhmer.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Anti-flash theme script: runs before paint, reads localStorage then
+            Telegram.WebApp.colorScheme then prefers-color-scheme. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var s=localStorage.getItem('kg_theme');var d=document.documentElement;if(s==='dark'){d.classList.remove('light');d.classList.add('dark');}else if(s==='light'){d.classList.remove('dark');d.classList.add('light');}else{var tgCs=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.colorScheme)||'';var sys=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=tgCs==='dark'||(!tgCs&&sys);if(dark){d.classList.remove('light');d.classList.add('dark');}}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="bg-background font-sans antialiased">
         {/* Telegram WebApp SDK — exposes window.Telegram.WebApp inside Telegram.
             No bot token is ever used on the client. Loaded before the app is

@@ -16,7 +16,7 @@ export interface TelegramUser {
 
 interface TelegramWebApp {
   initData: string
-  initDataUnsafe?: { user?: TelegramUser }
+  initDataUnsafe?: { user?: TelegramUser; start_param?: string }
   colorScheme?: "light" | "dark"
   ready: () => void
   expand: () => void
@@ -62,6 +62,29 @@ export function initTelegram(): void {
  */
 export function getTelegramUser(): TelegramUser | null {
   return getWebApp()?.initDataUnsafe?.user ?? null
+}
+
+/**
+ * Returns Telegram.WebApp.initDataUnsafe.start_param if present.
+ */
+export function getStartParam(): string | null {
+  return getWebApp()?.initDataUnsafe?.start_param ?? null
+}
+
+/**
+ * Parses start_param of the form "job_[JOB_ID]_r_[USER_ID]" (with _r_[USER_ID] optional).
+ * Returns null if start_param does not match the strict pattern.
+ */
+export function parseJobStartParam(
+  startParam: string | null,
+): { jobId: string; sharerUserId: string | null } | null {
+  if (!startParam) return null
+  const match = /^job_([A-Za-z0-9-]+?)(?:_r_(\d+))?$/.exec(startParam)
+  if (!match) return null
+  return {
+    jobId: match[1],
+    sharerUserId: match[2] ?? null,
+  }
 }
 
 // A clearly-fake id (never a real Telegram id range collision in practice)

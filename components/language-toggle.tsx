@@ -25,7 +25,7 @@ export function LanguageToggle({ className }: { className?: string }) {
       role="group"
       aria-label={t("Language selection", locale)}
       className={cn(
-        "inline-flex items-center rounded-full border border-primary/25 bg-card p-1 shadow-sm select-none",
+        "inline-flex h-8 items-center rounded-full border border-border bg-card p-0.5 shadow-2xs select-none",
         className,
       )}
     >
@@ -33,15 +33,15 @@ export function LanguageToggle({ className }: { className?: string }) {
         type="button"
         onClick={(e) => handleSelect("km", e)}
         aria-pressed={locale === "km"}
-        aria-label="ខ្មែរ"
+        aria-label="ភាសាខ្មែរ"
         className={cn(
-          "flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-all",
+          "flex h-7 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-all",
           locale === "km"
-            ? "bg-primary text-primary-foreground shadow-sm"
-            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            ? "bg-primary text-primary-foreground shadow-xs"
+            : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <span>ខ្មែរ</span>
+        ខ្មែរ
       </button>
 
       <button
@@ -50,13 +50,13 @@ export function LanguageToggle({ className }: { className?: string }) {
         aria-pressed={locale === "en"}
         aria-label="English"
         className={cn(
-          "flex min-h-9 items-center rounded-full px-3 text-sm font-semibold transition-all",
+          "flex h-7 items-center justify-center rounded-full px-2 text-xs font-semibold transition-all",
           locale === "en"
-            ? "bg-primary text-primary-foreground shadow-sm"
-            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            ? "bg-primary text-primary-foreground shadow-xs"
+            : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <span>English</span>
+        EN
       </button>
     </div>
   )

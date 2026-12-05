@@ -90,73 +90,134 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.14 0.012 260);
-  --foreground: oklch(0.98 0.005 250);
-  --card: oklch(0.19 0.015 260);
-  --card-foreground: oklch(0.98 0.005 250);
-  --popover: oklch(0.19 0.015 260);
-  --popover-foreground: oklch(0.98 0.005 250);
-  --primary: oklch(0.62 0.18 255);
-  --primary-foreground: oklch(0.99 0.005 250);
-  --secondary: oklch(0.25 0.015 260);
-  --secondary-foreground: oklch(0.95 0.005 250);
-  --muted: oklch(0.24 0.012 260);
-  --muted-foreground: oklch(0.68 0.015 255);
-  --accent: oklch(0.26 0.02 255);
-  --accent-foreground: oklch(0.95 0.01 255);
+
+  /* ── Core Semantic Tokens ─────────────────────────── */
+  /* Background is set via CSS gradient on body in .dark rules below.
+     The variable is kept as a solid fallback for elements that read it directly. */
+  --background: #060B1A;
+  --foreground: #F1F5FF;
+
+  /* Cards / modals / inputs: glassmorphism dark-blue surface */
+  --card: rgba(20, 32, 68, 0.72);
+  --card-foreground: #F1F5FF;
+  --popover: rgba(14, 24, 56, 0.90);
+  --popover-foreground: #F1F5FF;
+
+  /* Primary accent: vivid blue → cyan gradient expressed as a single value
+     Components use --kg-accent-gradient for gradients and --primary for fills. */
+  --primary: oklch(0.65 0.20 240);
+  --primary-foreground: #F1F5FF;
+
+  /* Secondary / muted surfaces */
+  --secondary: rgba(255, 255, 255, 0.07);
+  --secondary-foreground: #C3CCE6;
+  --muted: rgba(255, 255, 255, 0.05);
+  --muted-foreground: #9AA6C7;
+
+  /* Accent chip / pill */
+  --accent: rgba(99, 179, 237, 0.14);
+  --accent-foreground: #90CAF9;
+
+  /* Semantic */
   --destructive: oklch(0.65 0.2 25);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.62 0.18 255);
-  --chart-1: oklch(0.62 0.18 255);
+  --success: oklch(0.62 0.14 152);
+  --success-foreground: oklch(0.99 0.01 150);
+  --success-muted: oklch(0.20 0.06 152);
+
+  /* Borders: very subtle white edge */
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.11);
+  --ring: oklch(0.65 0.20 240);
+
+  /* Charts (unchanged from before) */
+  --chart-1: oklch(0.65 0.20 240);
   --chart-2: oklch(0.62 0.14 152);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.19 0.015 260);
-  --sidebar-foreground: oklch(0.98 0.005 250);
-  --sidebar-primary: oklch(0.62 0.18 255);
-  --sidebar-primary-foreground: oklch(0.99 0.005 250);
-  --sidebar-accent: oklch(0.25 0.015 260);
-  --sidebar-accent-foreground: oklch(0.95 0.005 250);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.62 0.18 255);
+  --chart-3: oklch(0.6 0.08 260);
+  --chart-4: oklch(0.5 0.08 260);
+  --chart-5: oklch(0.4 0.06 260);
+
+  /* Sidebar */
+  --sidebar: rgba(14, 24, 56, 0.90);
+  --sidebar-foreground: #F1F5FF;
+  --sidebar-primary: oklch(0.65 0.20 240);
+  --sidebar-primary-foreground: #F1F5FF;
+  --sidebar-accent: rgba(255, 255, 255, 0.07);
+  --sidebar-accent-foreground: #C3CCE6;
+  --sidebar-border: rgba(255, 255, 255, 0.09);
+  --sidebar-ring: oklch(0.65 0.20 240);
+
+  /* ── KhmerGigs Premium Dark Design Tokens ─────────── */
+  --kg-bg-gradient: linear-gradient(160deg, #060B1A 0%, #0B1633 45%, #0F1F4A 100%);
+  --kg-surface: rgba(20, 32, 68, 0.60);
+  --kg-surface-elevated: rgba(24, 38, 80, 0.75);
+  --kg-border: rgba(255, 255, 255, 0.09);
+  --kg-border-highlight: rgba(255, 255, 255, 0.14);
+  --kg-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --kg-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --kg-glow: 0 0 0 1px rgba(99, 179, 237, 0.18), 0 4px 24px rgba(37, 99, 235, 0.15);
+  --kg-accent-gradient: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+  --kg-inner-highlight: inset 0 1px 0 rgba(255,255,255,0.10);
+  --kg-text-primary: #F1F5FF;
+  --kg-text-secondary: #C3CCE6;
+  --kg-text-muted: #9AA6C7;
+
+  /* Transition speed for smooth theme switching */
+  --kg-transition: 350ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
     color-scheme: dark;
-    --background: oklch(0.14 0.012 260);
-    --foreground: oklch(0.98 0.005 250);
-    --card: oklch(0.19 0.015 260);
-    --card-foreground: oklch(0.98 0.005 250);
-    --popover: oklch(0.19 0.015 260);
-    --popover-foreground: oklch(0.98 0.005 250);
-    --primary: oklch(0.62 0.18 255);
-    --primary-foreground: oklch(0.99 0.005 250);
-    --secondary: oklch(0.25 0.015 260);
-    --secondary-foreground: oklch(0.95 0.005 250);
-    --muted: oklch(0.24 0.012 260);
-    --muted-foreground: oklch(0.68 0.015 255);
-    --accent: oklch(0.26 0.02 255);
-    --accent-foreground: oklch(0.95 0.01 255);
+
+    --background: #060B1A;
+    --foreground: #F1F5FF;
+    --card: rgba(20, 32, 68, 0.72);
+    --card-foreground: #F1F5FF;
+    --popover: rgba(14, 24, 56, 0.90);
+    --popover-foreground: #F1F5FF;
+    --primary: oklch(0.65 0.20 240);
+    --primary-foreground: #F1F5FF;
+    --secondary: rgba(255, 255, 255, 0.07);
+    --secondary-foreground: #C3CCE6;
+    --muted: rgba(255, 255, 255, 0.05);
+    --muted-foreground: #9AA6C7;
+    --accent: rgba(99, 179, 237, 0.14);
+    --accent-foreground: #90CAF9;
     --destructive: oklch(0.65 0.2 25);
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 16%);
-    --ring: oklch(0.62 0.18 255);
-    --chart-1: oklch(0.62 0.18 255);
+    --success: oklch(0.62 0.14 152);
+    --success-foreground: oklch(0.99 0.01 150);
+    --success-muted: oklch(0.20 0.06 152);
+    --border: rgba(255, 255, 255, 0.09);
+    --input: rgba(255, 255, 255, 0.11);
+    --ring: oklch(0.65 0.20 240);
+    --chart-1: oklch(0.65 0.20 240);
     --chart-2: oklch(0.62 0.14 152);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.19 0.015 260);
-    --sidebar-foreground: oklch(0.98 0.005 250);
-    --sidebar-primary: oklch(0.62 0.18 255);
-    --sidebar-primary-foreground: oklch(0.99 0.005 250);
-    --sidebar-accent: oklch(0.25 0.015 260);
-    --sidebar-accent-foreground: oklch(0.95 0.005 250);
-    --sidebar-border: oklch(1 0 0 / 12%);
-    --sidebar-ring: oklch(0.62 0.18 255);
+    --chart-3: oklch(0.6 0.08 260);
+    --chart-4: oklch(0.5 0.08 260);
+    --chart-5: oklch(0.4 0.06 260);
+    --sidebar: rgba(14, 24, 56, 0.90);
+    --sidebar-foreground: #F1F5FF;
+    --sidebar-primary: oklch(0.65 0.20 240);
+    --sidebar-primary-foreground: #F1F5FF;
+    --sidebar-accent: rgba(255, 255, 255, 0.07);
+    --sidebar-accent-foreground: #C3CCE6;
+    --sidebar-border: rgba(255, 255, 255, 0.09);
+    --sidebar-ring: oklch(0.65 0.20 240);
+
+    --kg-bg-gradient: linear-gradient(160deg, #060B1A 0%, #0B1633 45%, #0F1F4A 100%);
+    --kg-surface: rgba(20, 32, 68, 0.60);
+    --kg-surface-elevated: rgba(24, 38, 80, 0.75);
+    --kg-border: rgba(255, 255, 255, 0.09);
+    --kg-border-highlight: rgba(255, 255, 255, 0.14);
+    --kg-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
+    --kg-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --kg-glow: 0 0 0 1px rgba(99, 179, 237, 0.18), 0 4px 24px rgba(37, 99, 235, 0.15);
+    --kg-accent-gradient: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+    --kg-inner-highlight: inset 0 1px 0 rgba(255,255,255,0.10);
+    --kg-text-primary: #F1F5FF;
+    --kg-text-secondary: #C3CCE6;
+    --kg-text-muted: #9AA6C7;
+    --kg-transition: 350ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
@@ -166,5 +227,423 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   KhmerGigs Premium Dark Theme — Visual Upgrade
+   Applies ONLY under .dark class. Light mode is completely untouched.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Global smooth theme transition ─────────────────────────────────── */
+/* Applies when switching themes. Only transitions colors/backgrounds,
+   never layout properties, so there's no reflow or flicker. */
+html {
+  transition:
+    color var(--kg-transition, 350ms cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--kg-transition, 350ms cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* ── 2. Deep navy background gradient ──────────────────────────────────── */
+.dark body {
+  background: var(--kg-bg-gradient, linear-gradient(160deg, #060B1A 0%, #0B1633 45%, #0F1F4A 100%));
+  background-attachment: fixed;
+  /* Soft radial glow at the top for depth */
+  background-image:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(37, 99, 235, 0.14) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 30% at 85% 5%, rgba(14, 165, 233, 0.10) 0%, transparent 65%),
+    var(--kg-bg-gradient, linear-gradient(160deg, #060B1A 0%, #0B1633 45%, #0F1F4A 100%));
+  background-attachment: fixed;
+  color: var(--kg-text-primary, #F1F5FF);
+}
+
+/* Frame/wrapper that centers app on wide screens */
+.dark .mx-auto.min-h-dvh.max-w-md {
+  background: transparent;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+}
+
+/* ── 3. Text color enforcement ─────────────────────────────────────────── */
+/* Ensure Khmer text has minimum line-height and no ultra-thin weight */
+.dark body,
+.dark .font-sans {
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark h1, .dark h2, .dark h3,
+.dark [class*="text-foreground"],
+.dark [class*="text-card-foreground"] {
+  color: var(--kg-text-primary, #F1F5FF);
+}
+
+.dark [class*="text-muted-foreground"] {
+  color: var(--kg-text-muted, #9AA6C7);
+}
+
+.dark [class*="text-secondary-foreground"] {
+  color: var(--kg-text-secondary, #C3CCE6);
+}
+
+/* ── 4. Glassmorphism Cards ─────────────────────────────────────────────── */
+/* Job cards, profile cards, fact boxes, source cards */
+.dark [class*="bg-card"],
+.dark article[class*="rounded"],
+.dark div[class*="rounded-2xl"][class*="border"],
+.dark div[class*="rounded-xl"][class*="border"][class*="bg-card"] {
+  background: var(--kg-surface, rgba(20, 32, 68, 0.60)) !important;
+  border-color: var(--kg-border, rgba(255, 255, 255, 0.09)) !important;
+  box-shadow: var(--kg-inner-highlight), var(--kg-shadow-sm);
+}
+
+/* Elevated surfaces (modals, popups) */
+.dark [class*="bg-popover"] {
+  background: var(--kg-surface-elevated, rgba(24, 38, 80, 0.90)) !important;
+  border-color: var(--kg-border-highlight) !important;
+  box-shadow: var(--kg-inner-highlight), var(--kg-shadow);
+}
+
+/* Backdrop blur support — only on key surfaces to preserve performance */
+@supports (backdrop-filter: blur(1px)) {
+  .dark article[class*="rounded"],
+  .dark [class*="bg-card"][class*="rounded"],
+  .dark div[class*="rounded-2xl"][class*="border"],
+  .dark div[class*="rounded-xl"][class*="border"][class*="bg-card"] {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+
+/* Fallback for no backdrop-filter */
+@supports not (backdrop-filter: blur(1px)) {
+  .dark article[class*="rounded"],
+  .dark [class*="bg-card"][class*="rounded"] {
+    background: rgba(20, 32, 68, 0.95) !important;
+  }
+}
+
+/* ── 5. Sticky Headers & Bottom Nav — glassmorphism ────────────────────── */
+.dark header[class*="sticky"],
+.dark header[class*="bg-background"] {
+  background: rgba(6, 11, 26, 0.80) !important;
+  border-bottom-color: var(--kg-border) !important;
+  box-shadow: 0 1px 0 var(--kg-border), 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .dark header[class*="sticky"] {
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    background: rgba(6, 11, 26, 0.65) !important;
+  }
+}
+
+.dark nav[aria-label] {
+  background: rgba(6, 11, 26, 0.80) !important;
+  border-top-color: var(--kg-border) !important;
+  box-shadow: 0 -1px 0 var(--kg-border);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .dark nav[aria-label] {
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    background: rgba(6, 11, 26, 0.65) !important;
+  }
+}
+
+/* ── 6. Job details footer ─────────────────────────────────────────────── */
+.dark footer[class*="sticky"] {
+  background: rgba(6, 11, 26, 0.80) !important;
+  border-top-color: var(--kg-border) !important;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .dark footer[class*="sticky"] {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(6, 11, 26, 0.65) !important;
+  }
+}
+
+/* ── 7. Inputs & Search Bar ─────────────────────────────────────────────── */
+.dark input[type="text"],
+.dark input[type="search"],
+.dark input[type="email"],
+.dark textarea {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--kg-border) !important;
+  color: var(--kg-text-primary) !important;
+}
+
+.dark input::placeholder {
+  color: var(--kg-text-muted) !important;
+  opacity: 1;
+}
+
+.dark input:focus {
+  border-color: rgba(99, 179, 237, 0.50) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18) !important;
+  outline: none;
+}
+
+/* ── 8. Primary Buttons — accent gradient ───────────────────────────────── */
+.dark [data-slot="button"]:not([class*="outline"]):not([class*="ghost"]):not([class*="secondary"]):not([class*="destructive"]):not([class*="link"]) {
+  background: var(--kg-accent-gradient, linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)) !important;
+  border-color: transparent !important;
+  color: #F1F5FF !important;
+  box-shadow: 0 2px 12px rgba(37, 99, 235, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Shimmer on primary button */
+.dark [data-slot="button"]:not([class*="outline"]):not([class*="ghost"]):not([class*="secondary"]):not([class*="destructive"]):not([class*="link"])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.12) 50%, transparent 60%);
+  transform: translateX(-100%);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark [data-slot="button"]:not([class*="outline"]):not([class*="ghost"]):not([class*="secondary"]):not([class*="destructive"]):not([class*="link"]):hover::after {
+  transform: translateX(100%);
+}
+
+/* Outline buttons */
+.dark [data-slot="button"][class*="outline"] {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: var(--kg-border) !important;
+  color: var(--kg-text-primary) !important;
+}
+
+.dark [data-slot="button"][class*="outline"]:hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border-color: var(--kg-border-highlight) !important;
+}
+
+/* ── 9. Active Tab Indicator ────────────────────────────────────────────── */
+.dark nav button[aria-current="page"] {
+  color: #60A5FA !important;
+}
+
+.dark nav button[aria-current="page"] span[class*="bg-primary"] {
+  background: rgba(96, 165, 250, 0.15) !important;
+}
+
+/* ── 10. Chips / Badges / Tags ──────────────────────────────────────────── */
+.dark span[class*="bg-secondary"]:not([class*="text-"]),
+.dark span[class*="rounded-md"][class*="border"],
+.dark span[class*="rounded-lg"][class*="border"],
+.dark span[class*="rounded-full"][class*="border"] {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  color: var(--kg-text-secondary, #C3CCE6) !important;
+}
+
+/* Primary-colored chips (match % badges, etc.) stay as-is since they have
+   explicit color classes. Only fix muted/secondary ones. */
+
+/* ── 11. Toast Notifications ────────────────────────────────────────────── */
+/* Success toast: dark surface with blue accent edge */
+.dark div[class*="bg-foreground"][class*="rounded-full"] {
+  background: rgba(24, 38, 80, 0.98) !important;
+  color: var(--kg-text-primary) !important;
+  border: 1px solid var(--kg-border-highlight) !important;
+  box-shadow: var(--kg-shadow) !important;
+}
+
+/* ── 12. Bottom nav badge (saved count) ─────────────────────────────────── */
+.dark span[class*="bg-primary"][class*="rounded-full"][class*="text-primary-foreground"] {
+  background: var(--kg-accent-gradient) !important;
+}
+
+/* ── 13. Company avatar palettes — dark override ────────────────────────── */
+/* Make sure initials avatars are visible on the dark navy background */
+.dark .bg-slate-800 { background-color: rgba(30, 41, 70, 0.80) !important; }
+.dark .bg-blue-950\/40 { background-color: rgba(23, 37, 84, 0.65) !important; }
+.dark .bg-zinc-800 { background-color: rgba(28, 36, 65, 0.80) !important; }
+.dark .bg-stone-800 { background-color: rgba(28, 36, 65, 0.80) !important; }
+.dark .bg-indigo-950\/40 { background-color: rgba(30, 27, 75, 0.65) !important; }
+.dark .bg-teal-950\/40 { background-color: rgba(4, 47, 46, 0.65) !important; }
+.dark .bg-emerald-950\/40 { background-color: rgba(2, 44, 34, 0.65) !important; }
+.dark .bg-neutral-800 { background-color: rgba(28, 36, 65, 0.80) !important; }
+
+/* ── 14. Source badge area ──────────────────────────────────────────────── */
+.dark .text-muted-foreground {
+  color: var(--kg-text-muted, #9AA6C7);
+}
+
+/* ── 15. Skeleton shimmer — dark blue tones ─────────────────────────────── */
+@keyframes kg-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.dark .animate-pulse,
+.dark [class*="animate-pulse"] {
+  animation: kg-shimmer 1.6s linear infinite !important;
+  background: linear-gradient(
+    90deg,
+    rgba(20, 32, 68, 0.6) 0%,
+    rgba(37, 60, 110, 0.75) 50%,
+    rgba(20, 32, 68, 0.6) 100%
+  ) !important;
+  background-size: 800px 100% !important;
+  border-radius: inherit;
+}
+
+/* ── 16. Card load animations — fade + slide up ─────────────────────────── */
+@keyframes kg-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Applied in JSX via animate-in class (tw-animate-css) — these override
+   to use our custom easing in dark mode */
+.dark .animate-in.fade-in.slide-in-from-bottom-2 {
+  animation: kg-card-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── 17. Card hover / active feedback ───────────────────────────────────── */
+.dark article[class*="cursor-pointer"]:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 179, 237, 0.25) !important;
+  box-shadow: var(--kg-glow) !important;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease,
+              box-shadow 220ms ease;
+}
+
+.dark article[class*="cursor-pointer"]:active {
+  transform: scale(0.98) !important;
+  transition: transform 100ms ease;
+}
+
+/* ── 18. Button press feedback ──────────────────────────────────────────── */
+.dark button:not([disabled]):active {
+  transition: transform 100ms ease, opacity 100ms ease;
+}
+
+/* Back button, action buttons */
+.dark button[class*="rounded-xl"]:active,
+.dark button[class*="rounded-full"]:active {
+  transform: scale(0.94);
+}
+
+/* Theme toggle icon animation */
+.kg-theme-btn .kg-theme-icon {
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease;
+}
+
+.kg-theme-btn:active .kg-theme-icon {
+  transform: rotate(20deg) scale(0.85);
+}
+
+/* ── 19. Bottom sheet / modal entrance ──────────────────────────────────── */
+@keyframes kg-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Job details screen entrance */
+.dark div[class*="min-h-dvh"][class*="flex-col"][class*="bg-background"] {
+  animation: kg-sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ── 20. Tab / filter transitions ───────────────────────────────────────── */
+.dark nav button {
+  transition: color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* ── 21. Focus rings ────────────────────────────────────────────────────── */
+.dark *:focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.70);
+  outline-offset: 2px;
+}
+
+/* ── 22. Misc utility overrides ─────────────────────────────────────────── */
+/* Border color (all Tailwind border-border usages) */
+.dark [class*="border-border"] {
+  border-color: var(--kg-border) !important;
+}
+
+/* bg-background usages (spinner screens, etc.) */
+.dark [class*="bg-background"] {
+  background-color: transparent !important;
+}
+
+/* Sections with bg-secondary/40 or bg-secondary/50 */
+.dark [class*="bg-secondary"] {
+  background-color: rgba(255, 255, 255, 0.055) !important;
+}
+
+/* Muted icon containers */
+.dark span[class*="bg-secondary"][class*="rounded-full"] {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Primary-tinted icon containers */
+.dark span[class*="bg-primary\/10"] {
+  background: rgba(96, 165, 250, 0.14) !important;
+}
+
+/* Divider lines */
+.dark [class*="divide-border"] > * + * {
+  border-top-color: var(--kg-border) !important;
+}
+
+.dark [class*="border-t"][class*="border-border"] {
+  border-top-color: var(--kg-border) !important;
+}
+
+.dark [class*="border-b"][class*="border-border"] {
+  border-bottom-color: var(--kg-border) !important;
+}
+
+/* ── 23. Reduced motion — disable all animations ────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .dark *,
+  .dark *::before,
+  .dark *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  html {
+    transition: none !important;
+  }
+
+  .dark article[class*="cursor-pointer"]:hover {
+    transform: none !important;
+  }
+
+  .dark [data-slot="button"]::after {
+    display: none;
+  }
+}
+
+/* ── 24. 320px narrow viewport safety ───────────────────────────────────── */
+@media (max-width: 360px) {
+  .dark body {
+    /* Keep the gradient but simplify for perf on very small screens */
+    background-image:
+      radial-gradient(ellipse 100% 35% at 50% -5%, rgba(37, 99, 235, 0.12) 0%, transparent 65%),
+      var(--kg-bg-gradient, linear-gradient(160deg, #060B1A 0%, #0B1633 45%, #0F1F4A 100%));
   }
 }

@@ -224,13 +224,38 @@ export async function getAllJobs(): Promise<Job[]> {
       const res = await fetch(JOBS_URL, { signal: controller.signal })
       if (!res.ok) throw new Error(`jobs.json fetch failed: ${res.status}`)
       const data = (await res.json()) as { jobs: Record<string, string>[] }
-      const jobs = (data.jobs ?? []).reduce<Job[]>((acc, raw) => {
+      const externalJobs = (data.jobs ?? []).reduce<Job[]>((acc, raw) => {
         const j = mapRawJob(raw)
         if (j) acc.push(j)
         return acc
       }, [])
-      _cachedJobs = jobs
-      return jobs
+
+      // Fetch active direct company jobs if running in client environment
+      let directJobs: Job[] = []
+      if (typeof window !== "undefined") {
+        try {
+          const directRes = await fetch("/api/jobs/direct", { cache: "no-store" })
+          if (directRes.ok) {
+            const directData = await directRes.json()
+            if (Array.isArray(directData.jobs)) {
+              directJobs = directData.jobs
+            }
+          }
+        } catch {
+          // Graceful degradation if direct endpoint fails
+        }
+      }
+
+      // Sort direct jobs: featured first, then newest
+      const sortedDirect = directJobs.sort((a, b) => {
+        if (a.isFeatured && !b.isFeatured) return -1
+        if (!a.isFeatured && b.isFeatured) return 1
+        return new Date(b.postedAt || 0).getTime() - new Date(a.postedAt || 0).getTime()
+      })
+
+      const combined = [...sortedDirect, ...externalJobs]
+      _cachedJobs = combined
+      return combined
     } finally {
       clearTimeout(timer)
       _fetchPromise = null

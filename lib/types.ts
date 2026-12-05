@@ -58,7 +58,7 @@ export interface Job {
   /** Human-readable relative time string, e.g. "2 days ago". */
   postedAgo: string
   /** Normalized publisher timestamp from jobs.json, used for sorting and display. */
-  postedAt: string
+  postedAt?: string
   /** Timestamp when the feed importer collected the row, when available. */
   fetchedAt?: string
   /** Extra metadata from jobs.json (all optional). */
@@ -67,6 +67,14 @@ export interface Job {
   language?: string
   source?: string
   closingDate?: string
+  deadline?: string
+  isDirect?: boolean
+  isVerifiedOrg?: boolean
+  orgLogo?: string
+  applyMethod?: string[]
+  applyValue?: Record<string, string>
+  isFeatured?: boolean
+  source_type?: "external" | "direct"
 }
 
 // A job enriched with a computed match score for a given user.

@@ -20,6 +20,7 @@ import { resolveSource } from "@/lib/sources"
 import { SourceBadge } from "@/components/source-badge"
 import { t, translateDynamicToKhmer, formatLocationDisplay, formatSalaryDisplay } from "@/lib/translation"
 import { LanguageToggle } from "@/components/language-toggle"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 // Executive company initials palettes — matching job-card.tsx
 const COMPANY_PALETTES = [
@@ -34,7 +35,7 @@ const COMPANY_PALETTES = [
 ]
 
 export function JobDetailsScreen() {
-  const { selectedJobId, closeJob, toggleSaved, isSaved, allJobs, recommendedJobs, locale } = useApp()
+  const { selectedJobId, closeJob, openedFromShare, seeMoreJobs, toggleSaved, isSaved, allJobs, recommendedJobs, locale } = useApp()
   const [toast, setToast] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
 
@@ -151,7 +152,10 @@ export function JobDetailsScreen() {
         <span className="flex-1 truncate text-sm font-semibold text-foreground px-1">
           {displayCompany}
         </span>
-        <LanguageToggle />
+        <div className="flex items-center gap-1.5">
+          <LanguageToggle />
+          <ThemeToggle />
+        </div>
 
       </header>
 
@@ -216,8 +220,36 @@ export function JobDetailsScreen() {
           <Fact icon={<Tag className="h-4 w-4" />} label={t("Category", locale)} value={locale === "km" ? (translatedDetails.field || t(job.fieldLabel, locale)) : job.fieldLabel} locale={locale} />
         </div>
 
-        {/* Source Attribution Card */}
-        {source && (
+        {/* Source Attribution Card / Direct Company Card */}
+        {job.isDirect ? (
+          <div className="mt-4 rounded-xl border border-primary/30 bg-primary/5 p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {job.orgLogo ? (
+                  <img src={job.orgLogo} alt="" className="h-9 w-9 rounded-xl object-cover border border-border" />
+                ) : (
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/20 text-primary font-bold text-sm">
+                    {job.company.charAt(0)}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-foreground truncate">
+                      {job.company}
+                    </p>
+                    <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {locale === "km" ? "ការងារផ្ទាល់ពីក្រុមហ៊ុនដែលបានផ្ទៀងផ្ទាត់ ✅" : "Direct posting from verified organization ✅"}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                {locale === "km" ? "ផ្ទាល់" : "Direct"}
+              </span>
+            </div>
+          </div>
+        ) : source ? (
           <div className="mt-4 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -243,7 +275,7 @@ export function JobDetailsScreen() {
               )}
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* Skills */}
         {job.skills && (
@@ -308,6 +340,17 @@ export function JobDetailsScreen() {
 
       {/* Footer actions */}
       <footer className="sticky bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur [padding-bottom:calc(0.75rem+env(safe-area-inset-bottom))]">
+        {openedFromShare && (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={seeMoreJobs}
+            className="mb-2 h-11 w-full rounded-xl text-sm font-semibold"
+          >
+            {locale === "km" ? "មើលការងារបន្ថែម" : "See more jobs"}
+          </Button>
+        )}
         <div className="flex gap-2">
           <button
             type="button"

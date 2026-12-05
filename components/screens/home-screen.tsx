@@ -1,13 +1,14 @@
 "use client"
 
 import { useMemo, useEffect, useRef, useState, useCallback } from "react"
-import { AlertCircle, Search, X, ArrowUp, SlidersHorizontal } from "lucide-react"
+import { AlertCircle, Search, X, ArrowUp, SlidersHorizontal, Sparkles } from "lucide-react"
 import { useApp } from "@/components/app-provider"
 import { Button } from "@/components/ui/button"
 import { JobCard, JobCardSkeleton } from "@/components/job-card"
 import { trackEvent } from "@/lib/utils"
-import { t } from "@/lib/translation"
+import { t, translateKhmerQueryToEnglish } from "@/lib/translation"
 import { LanguageToggle } from "@/components/language-toggle"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { isJobExpired } from "@/lib/api"
 
 const PAGE_SIZE = 10
@@ -24,6 +25,7 @@ export function HomeScreen() {
   const { allJobs, jobsError, retryLoadJobs, toggleSaved, isSaved, goTo, locale } = useApp()
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [searchQuery, setSearchQuery] = useState("")
+  const [translatedSearchQuery, setTranslatedSearchQuery] = useState("")
   const [toast, setToast] = useState<string | null>(null)
   const [showTop, setShowTop] = useState(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -40,6 +42,29 @@ export function HomeScreen() {
     setVisibleCount(PAGE_SIZE)
   }, [searchQuery])
 
+  // Translate Khmer queries after typing pauses so English source fields can
+  // still be found. Keep matching the original query for Khmer source data too.
+  useEffect(() => {
+    let active = true
+    const query = searchQuery.trim()
+    if (!/[\u1780-\u17ff]/.test(query)) {
+      setTranslatedSearchQuery("")
+      return
+    }
+    setTranslatedSearchQuery("")
+
+    const timer = setTimeout(() => {
+      void translateKhmerQueryToEnglish(query).then((translated) => {
+        if (active) setTranslatedSearchQuery(translated.toLowerCase())
+      })
+    }, 300)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [searchQuery])
+
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 500)
     window.addEventListener("scroll", onScroll, { passive: true })
@@ -49,19 +74,21 @@ export function HomeScreen() {
   // Open jobs only, de-duplicated, newest first
   const feedJobs = useMemo(() => {
     const seen = new Set<string>()
-    const q = searchQuery.trim().toLowerCase()
+    const queries = [searchQuery.trim().toLowerCase(), translatedSearchQuery]
+      .filter((query, index, all) => query && all.indexOf(query) === index)
     return allJobs
       .filter((job: Job) => {
         if (seen.has(job.id)) return false
         seen.add(job.id)
         if (isJobExpired(job)) return false
-        if (!q) return true
-        return [job.title, job.company, job.locationLabel, job.skills, job.fieldLabel].some((v) =>
-          v?.toLowerCase().includes(q),
-        )
+        if (queries.length === 0) return true
+        const searchableText = [job.title, job.company, job.locationLabel, job.skills, job.fieldLabel]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase())
+        return queries.some((query) => searchableText.some((value) => value.includes(query)))
       })
       .sort((a: Job, b: Job) => parseDate(b.postedAt) - parseDate(a.postedAt))
-  }, [allJobs, searchQuery])
+  }, [allJobs, searchQuery, translatedSearchQuery])
 
   const isLoading = allJobs.length === 0 && !jobsError
   const visibleJobs = feedJobs.slice(0, visibleCount)
@@ -102,18 +129,10 @@ export function HomeScreen() {
                 : locale === "km" ? `ការងារកំពុងជ្រើសរើស ${feedJobs.length}` : `${feedJobs.length} open role${feedJobs.length !== 1 ? "s" : ""}`}
             </p>
           </div>
-          {/* Quick link to For You tab */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Toggles */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <LanguageToggle />
-            <button
-              type="button"
-              onClick={() => goTo("jobs")}
-              aria-label={t("Personalised recommendations", locale)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
-              title={t("For You — personalised recommendations", locale)}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
+            <ThemeToggle />
           </div>
         </div>
 

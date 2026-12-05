@@ -64,7 +64,7 @@ export const STATIC_DICTIONARY: Record<string, string> = {
   "KhmerGigs": "KhmerGigs",
   "Jobs": "ការងារ",
   "Saved": "បានរក្សាទុក",
-  "For You": "សម្រាប់អ្នក",
+  "For You": "ការងារសម្រាប់អ្នក",
   "Home": "ទំព័រដើម",
   "Profile": "គណនី",
   "Preferences": "ចំណូលចិត្ត",
@@ -78,6 +78,17 @@ export const STATIC_DICTIONARY: Record<string, string> = {
   "Apply": "ដាក់ពាក្យ",
   "Quick Apply": "ដាក់ពាក្យរហ័ស",
   "Easily apply": "ដាក់ពាក្យងាយស្រួល",
+  "Post a Job": "ផ្សាយការងារ",
+  "My Jobs": "ការងាររបស់ខ្ញុំ",
+  "Company Info": "ព័ត៌មានក្រុមហ៊ុន",
+  "Employer Registration": "ការចុះឈ្មោះក្រុមហ៊ុន",
+  "Direct from company": "ផ្ទាល់ពីក្រុមហ៊ុន",
+  "Hiring in Cambodia?": "កំពុងជ្រើសរើសបុគ្គលិកនៅកម្ពុជា?",
+  "Job Details": "ព័ត៌មានលម្អិតអំពីការងារ",
+  "How to Apply": "វិធីសាស្រ្តទទួលពាក្យ",
+  "Job Preview": "ទម្រង់មើលជាមុន",
+  "Package & Confirm": "កញ្ចប់ផ្សព្វផ្សាយ & បញ្ជាក់",
+  "Submit Job Posting": "បញ្ជាក់ & ផ្សាយការងារ",
   "Apply Now": "ដាក់ពាក្យឥឡូវនេះ",
   "Translate": "បកប្រែ",
   "Translate to Khmer": "បកប្រែជាភាសាខ្មែរ",
@@ -120,7 +131,7 @@ export const STATIC_DICTIONARY: Record<string, string> = {
   "No saved jobs yet": "មិនទាន់មានការងាររក្សាទុកនៅឡើយទេ",
   "Jobs matching your preferences": "ការងារដែលត្រូវនឹងចំណូលចិត្តរបស់អ្នក",
   "Fresh opportunities across Cambodia": "ឱកាសការងារថ្មីៗទូទាំងប្រទេសកម្ពុជា",
-  "Tell us what you're looking for — takes under 30 seconds": "ប្រាប់យើងថាអ្នកកំពុងស្វែងរកការងារបែបណា — ចំណាយពេលមិនដល់ ៣០ វិនាទីទេ",
+  "Tell us what you're looking for — takes under 30 seconds": "ចំណាយពេលមិនដល់៣០វិនាទីដើម្បីរកការងារ",
   "jobs available — tell us your preferences to see the best matches": "ការងារកំពុងប្រកាស — ជ្រើសរើសចំណូលចិត្ត ដើម្បីមើលការងារដែលសមនឹងអ្នក",
   "Show me jobs →": "បង្ហាញការងារ →",
   "Matched to": "ត្រូវនឹង",
@@ -150,7 +161,6 @@ export const STATIC_DICTIONARY: Record<string, string> = {
   "Not set": "មិនទាន់កំណត់",
   "Job type": "ប្រភេទការងារ",
   "Field": "វិស័យការងារ",
-  "Location": "ទីតាំង",
   "Set Preferences": "កំណត់ចំណូលចិត្ត",
   "Saved jobs": "ការងារដែលបានរក្សាទុក",
   "About KhmerGigs": "អំពី KhmerGigs",
@@ -160,8 +170,8 @@ export const STATIC_DICTIONARY: Record<string, string> = {
   "open roles": "ការងារកំពុងជ្រើសរើស",
   "Search jobs, companies, skills…": "ស្វែងរកការងារ ក្រុមហ៊ុន ឬជំនាញ…",
   "Search jobs": "ស្វែងរកការងារ",
-  "Personalised recommendations": "ការងារណែនាំសម្រាប់អ្នក",
-  "For You — personalised recommendations": "សម្រាប់អ្នក — ការងារណែនាំតាមចំណូលចិត្ត",
+  "Personalised recommendations": "ណែនាំការងារសម្រាប់អ្នក",
+  "For You — personalised recommendations": "ការងារសម្រាប់អ្នក — ការងារណែនាំតាមចំណូលចិត្ត",
   "No matching jobs": "រកមិនឃើញការងារដែលត្រូវគ្នាទេ",
   "Try different keywords.": "សាកល្បងប្រើពាក្យស្វែងរកផ្សេង។",
   "Clear search": "លុបពាក្យស្វែងរក",
@@ -173,7 +183,7 @@ export const STATIC_DICTIONARY: Record<string, string> = {
   "Jobs across Cambodia": "ការងារនៅទូទាំងប្រទេសកម្ពុជា",
   "Clear salary ranges": "ព័ត៌មានប្រាក់ខែច្បាស់លាស់",
   "Get Started": "ចាប់ផ្ដើម",
-  "Finding jobs for you…": "កំពុងស្វែងរកការងារសម្រាប់អ្នក…",
+  "Finding jobs for you…": "កំពុងស្វែងរកការងារការងារសម្រាប់អ្នក…",
   "Matching your preferences to open roles in Cambodia": "កំពុងស្វែងរកការងារនៅកម្ពុជាដែលត្រូវនឹងចំណូលចិត្តរបស់អ្នក",
   "What are you looking for?": "តើអ្នកកំពុងស្វែងរកការងារបែបណា?",
   "Pick the type of work that fits your life": "ជ្រើសរើសប្រភេទការងារដែលសមនឹងអ្នក",
@@ -450,6 +460,34 @@ export async function translateDynamicToKhmer(text: string): Promise<string> {
     return await request
   } finally {
     pendingTranslations.delete(cleanInput)
+  }
+}
+
+/** Translate a Khmer search query into English so it can match source job data. */
+export async function translateKhmerQueryToEnglish(text: string): Promise<string> {
+  const query = text.trim()
+  if (!query || !/[\u1780-\u17ff]/.test(query)) return query
+
+  // Reuse exact curated UI terms when the user searches for one of them.
+  for (const [english, khmer] of Object.entries(STATIC_DICTIONARY)) {
+    if (khmer.trim() === query) return english
+  }
+
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(query)}&langpair=km|en`
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 3500)
+    const response = await fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer))
+    if (!response.ok) return query
+    const data = await response.json()
+    const translated = data?.responseData?.translatedText
+    if (typeof translated !== "string") return query
+    const cleaned = cleanKhmerText(translated)
+    return cleaned && !cleaned.toLowerCase().includes("mymemory") && !cleaned.toLowerCase().includes("quota")
+      ? cleaned
+      : query
+  } catch {
+    return query
   }
 }
 

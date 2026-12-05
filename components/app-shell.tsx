@@ -13,6 +13,7 @@ import { SavedScreen } from "@/components/screens/saved-screen"
 import { ProfileScreen } from "@/components/screens/profile-screen"
 import { JobDetailsScreen } from "@/components/screens/job-details-screen"
 import { EditPreferencesScreen } from "@/components/screens/edit-preferences-screen"
+// import { EmployerPortal } from "@/components/employer-feature"
 import { t } from "@/lib/translation"
 
 export function AppShell() {
@@ -71,6 +72,15 @@ function ScreenRouter() {
       <Frame>
         <EditPreferencesScreen onSaved={() => setToast(locale === "km" ? "បានធ្វើបច្ចុប្បន្នភាពចំណូលចិត្ត" : "Preferences updated!")} />
         {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
+        {errorToast}
+      </Frame>
+    )
+  }
+
+  if (screen === "employer-portal") {
+    return (
+      <Frame>
+        <EmployerPortal onBack={() => goTo("profile")} />
         {errorToast}
       </Frame>
     )

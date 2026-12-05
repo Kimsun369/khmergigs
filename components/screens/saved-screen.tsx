@@ -7,6 +7,7 @@ import { useApp } from "@/components/app-provider"
 import { JobCard } from "@/components/job-card"
 import { t } from "@/lib/translation"
 import { LanguageToggle } from "@/components/language-toggle"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export function SavedScreen() {
   const { savedJobs, toggleSaved, isSaved, goTo, locale } = useApp()
@@ -32,6 +33,7 @@ export function SavedScreen() {
             </p>
           </div>
           <LanguageToggle />
+          <ThemeToggle />
         </div>
       </header>
 

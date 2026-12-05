@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Bookmark, Share2, Check, Wallet, ExternalLink, Building2, MapPin, Briefcase, Layers3, Award, Languages, CalendarDays, Tags } from "lucide-react"
+import { Bookmark, Share2, Check, Wallet, ExternalLink, Building2, MapPin, Briefcase, Layers3, Award, Languages, CalendarDays, Tags, BadgeCheck, Sparkles, Send } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Job, RecommendedJob } from "@/lib/types"
 import { cn, getCompanyInitials, getCompanyColorIndex, openApplyUrl, shareJob, trackEvent } from "@/lib/utils"
@@ -239,7 +239,7 @@ export function JobCard({
       onToast?.(locale === "km" ? "មិនមានតំណភ្ជាប់ទៅប្រភពការងារនេះទេ" : "No source link is available for this job.")
       return
     }
-    trackEvent("job_source_opened", { job_id: job.id, job_title: job.title, source: source?.id })
+    trackEvent("job_source_opened", { job_id: job.id, job_title: job.title, source: source?.id || "direct" })
     openApplyUrl(sourceUrl)
   }
 
@@ -254,20 +254,51 @@ export function JobCard({
     >
       {/* ── 1. Job Title: the first and most prominent card element ── */}
       <div className="-mx-1 rounded-r-xl border-l-4 border-primary bg-primary/5 px-3 py-2 transition-colors group-hover:bg-primary/10">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">{t("Hiring:", locale)}</p>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">{t("Hiring:", locale)}</p>
+          {job.isFeatured && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-500">
+              <Sparkles className="h-3 w-3" />
+              <span>{locale === "km" ? "ការងារពិសេស" : "Featured"}</span>
+            </span>
+          )}
+        </div>
         <h3 className="line-clamp-2 text-xl font-bold leading-snug text-foreground text-pretty">
           {locale === "km" ? (translated.title || job.title) : job.title}
         </h3>
       </div>
 
-      {/* ── 2. Job Source & Save Action ── */}
+      {/* ── 2. Job Source / Company & Save Action ── */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <CompanyAvatar company={company} sourceId={source?.id} />
+          {job.isDirect && job.orgLogo ? (
+            <img
+              src={job.orgLogo}
+              alt=""
+              className="h-10 w-10 shrink-0 rounded-xl border border-border object-cover shadow-2xs"
+            />
+          ) : (
+            <CompanyAvatar company={company} sourceId={source?.id} />
+          )}
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">{t("Source", locale)}</p>
+            <div className="flex items-center gap-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {job.isDirect
+                  ? locale === "km"
+                    ? "ផ្ទាល់ពីក្រុមហ៊ុន"
+                    : "Direct from company"
+                  : t("Source", locale)}
+              </p>
+              {job.isDirect && job.isVerifiedOrg && (
+                <BadgeCheck className="h-3.5 w-3.5 text-blue-500" aria-label="Verified organization" />
+              )}
+            </div>
             <p className="mt-0.5 truncate text-sm font-semibold leading-snug tracking-tight text-foreground">
-              {source ? <SourceBadge source={source} size="sm" showLogo={false} /> : notProvided}
+              {job.isDirect
+                ? company
+                : source
+                ? <SourceBadge source={source} size="sm" showLogo={false} />
+                : notProvided}
             </p>
           </div>
         </div>
@@ -353,8 +384,18 @@ export function JobCard({
             disabled={!sourceUrl}
             className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 text-center text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span>{t("View original job", locale)}</span>
-            <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {job.isDirect
+                ? locale === "km"
+                  ? "ដាក់ពាក្យឥឡូវនេះ"
+                  : "Apply Now"
+                : t("View original job", locale)}
+            </span>
+            {job.isDirect ? (
+              <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
           </button>
           <button
             type="button"

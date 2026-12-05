@@ -14,7 +14,9 @@ import type { Job, Preferences, RecommendedJob } from "@/lib/types"
 import type { Locale } from "@/lib/translation"
 import {
   getEffectiveTelegramUser,
+  getStartParam,
   initTelegram,
+  parseJobStartParam,
   type TelegramUser,
 } from "@/lib/telegram"
 import {
@@ -45,6 +47,7 @@ export type Screen =
   | "profile"
   | "job-details"
   | "edit-preferences"
+  | "employer-portal"
 
 interface AppState {
   screen: Screen
@@ -70,6 +73,8 @@ interface AppState {
   finishLoading: () => void
   openJob: (id: string) => void
   closeJob: () => void
+  openedFromShare: boolean
+  seeMoreJobs: () => void
   isSaved: (id: string) => boolean
   toggleSaved: (id: string, job?: Job) => void
   clearError: () => void
@@ -87,6 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [allJobs, setAllJobs] = useState<Job[]>([])
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
   const [previousScreen, setPreviousScreen] = useState<Screen>("home")
+  const [openedFromShare, setOpenedFromShare] = useState(false)
   const [telegramUser, setTelegramUser] = useState<TelegramUser | null>(null)
   const [locale, setLocaleState] = useState<Locale>("km") // Default to Khmer for local users
   const [error, setError] = useState<string | null>(null)
@@ -155,18 +161,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return
 
     try {
+      const parsedStart = parseJobStartParam(getStartParam())
       const params = new URLSearchParams(window.location.search)
-      let targetId = params.get("job")
-      if (!targetId) {
-        const tgStart = (window as any).Telegram?.WebApp?.initDataUnsafe?.start_param
-        if (tgStart) {
-          targetId = tgStart.startsWith("job_") ? tgStart.replace("job_", "") : tgStart
-        }
-      }
+      const targetId = parsedStart?.jobId ?? params.get("job")
 
-      if (targetId && allJobs.some((j) => j.id === targetId)) {
+      // Match exact ID or short prefix (8+ chars) to stay within Telegram's 64-char startapp limit
+      const matchedJob = targetId
+        ? allJobs.find((j) => j.id === targetId || (targetId.length >= 8 && j.id.startsWith(targetId)))
+        : undefined
+
+      if (matchedJob) {
         deepLinkChecked.current = true
-        setSelectedJobId(targetId)
+        trackEvent("job_opened", { job_id: matchedJob.id, source: parsedStart ? "share" : "url" })
+        if (parsedStart) {
+          setOpenedFromShare(true)
+          trackEvent("shared_job_opened", {
+            job_id: matchedJob.id,
+            ...(parsedStart.sharerUserId ? { sharer_user_id: parsedStart.sharerUserId } : {}),
+          })
+          try {
+            if (!localStorage.getItem("kg_first_open_recorded")) {
+              localStorage.setItem("kg_first_open_recorded", "1")
+              trackEvent("new_user_from_share", {
+                job_id: matchedJob.id,
+                ...(parsedStart.sharerUserId ? { sharer_user_id: parsedStart.sharerUserId } : {}),
+              })
+            }
+          } catch {
+            // ignore storage errors
+          }
+        } else {
+          try {
+            if (!localStorage.getItem("kg_first_open_recorded")) {
+              localStorage.setItem("kg_first_open_recorded", "1")
+            }
+          } catch {
+            // ignore
+          }
+        }
+        setSelectedJobId(matchedJob.id)
         setScreen("job-details")
       }
     } catch {
@@ -289,6 +322,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const completeOnboarding = useCallback(
     async (prefs: Preferences) => {
+      trackEvent("onboarding_done")
       setPreferences(prefs)
       // Write to storage immediately so next open is instant.
       void savePreferencesToStorage(prefs)
@@ -340,9 +374,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const closeJob = useCallback(() => {
+    setOpenedFromShare(false)
     setSelectedJobId(null)
     setScreen(previousScreen)
   }, [previousScreen])
+
+  const seeMoreJobs = useCallback(() => {
+    setOpenedFromShare(false)
+    setSelectedJobId(null)
+    const hasPrefs = Boolean(preferences.jobType || preferences.field || preferences.location)
+    setScreen(hasPrefs ? "jobs" : "onboarding")
+  }, [preferences])
 
   const clearError = useCallback(() => setError(null), [])
 
@@ -387,6 +429,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       finishLoading,
       openJob,
       closeJob,
+      openedFromShare,
+      seeMoreJobs,
       isSaved,
       toggleSaved,
       clearError,
@@ -414,6 +458,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       finishLoading,
       openJob,
       closeJob,
+      openedFromShare,
+      seeMoreJobs,
       isSaved,
       toggleSaved,
       clearError,
