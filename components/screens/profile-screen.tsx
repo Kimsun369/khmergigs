@@ -1,6 +1,6 @@
 "use client"
 
-import { Briefcase, Bookmark, LayoutGrid, MapPin, Pencil, ChevronRight, Building2 } from "lucide-react"
+import { Briefcase, Bookmark, LayoutGrid, MapPin, Pencil, ChevronRight, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useApp } from "@/components/app-provider"
 import { FIELDS, JOB_TYPES, LOCATIONS, labelFor } from "@/lib/options"
@@ -10,7 +10,7 @@ import { LanguageToggle } from "@/components/language-toggle"
 import { ThemeToggle } from "@/components/theme-toggle"
 
 export function ProfileScreen() {
-  const { preferences, editPreferences, savedJobIds, telegramUser, goTo, locale } = useApp()
+  const { preferences, editPreferences, savedJobIds, telegramUser, goTo, resetProfile, locale } = useApp()
 
   const name = telegramUser
     ? [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ")
@@ -131,34 +131,6 @@ export function ProfileScreen() {
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </button>
 
-        {/* For Employers & Organizations */}
-        <button
-          type="button"
-          onClick={() => {
-            trackEvent("employer_portal_opened", { source: "profile" })
-            goTo("employer-portal")
-          }}
-          className="flex w-full items-center gap-3.5 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-all hover:bg-primary/10 active:scale-[0.99]"
-        >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-2xs">
-            <Building2 className="h-5 w-5" />
-          </span>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="block text-sm font-bold text-foreground truncate">
-                {locale === "km" ? "សម្រាប់ក្រុមហ៊ុន (ផ្សាយការងារ)" : "For Companies & Employers"}
-              </span>
-              <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
-                FREE
-              </span>
-            </div>
-            <span className="block text-xs text-muted-foreground mt-0.5 truncate">
-              {locale === "km" ? "គ្រប់គ្រងការងារ ផ្សាយការងារ និងមើលបេក្ខជន" : "Post jobs directly & reach candidates in Cambodia"}
-            </span>
-          </div>
-          <ChevronRight className="h-4 w-4 text-primary shrink-0" />
-        </button>
-
         {/* App info */}
         <div className="rounded-2xl border border-border bg-card px-4 py-4">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
@@ -168,6 +140,16 @@ export function ProfileScreen() {
             {t("KhmerGigs helps people in Cambodia discover job opportunities quickly. Answer a few questions and get matched to roles that fit your preferences. 🇰🇭", locale)}
           </p>
         </div>
+
+        {/* Start over (reset profile for testing) */}
+        <button
+          type="button"
+          onClick={resetProfile}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3.5 text-sm font-semibold text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/15 active:scale-[0.99]"
+        >
+          <RotateCcw className="h-4 w-4" />
+          <span>{locale === "km" ? "ចាប់ផ្ដើមម្ដងទៀត" : "Start over"}</span>
+        </button>
       </div>
     </div>
   )

@@ -159,8 +159,8 @@ export function JobCard({
   // Clean data fields
   const company = cleanText(job.company)
   const rawLocation = cleanText(job.locationLabel)
-  const location = rawLocation ? formatLocationDisplay(rawLocation, locale) : notProvided
-  const type = cleanText(job.typeLabel)
+  const location = rawLocation ? formatLocationDisplay(rawLocation, locale) : null
+  const type = cleanText(job.typeLabel) ?? "Full-time"
   const field = cleanText(job.fieldLabel)
   const seniority = cleanText(job.seniority)
   const salary = cleanText(job.salary)
@@ -322,42 +322,48 @@ export function JobCard({
       </div>
 
       {/* Location and salary are the most prominent facts after the title. */}
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <div className="min-w-0 rounded-xl border border-primary/20 bg-primary/5 p-3">
-          <div className="flex items-center gap-2 text-primary">
-            <MapPin className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <p className="text-xs font-semibold">{t("Location", locale)}</p>
-          </div>
-          <p className="mt-1.5 break-words text-[15px] font-semibold leading-snug text-foreground">
-            {locale === "km" ? (translated.location || location) : location}
-          </p>
+      {(location || salary) && (
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          {location && (
+            <div className="min-w-0 rounded-xl border border-primary/20 bg-primary/5 p-3">
+              <div className="flex items-center gap-2 text-primary">
+                <MapPin className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <p className="text-xs font-semibold">{t("Location", locale)}</p>
+              </div>
+              <p className="mt-1.5 break-words text-[15px] font-semibold leading-snug text-foreground">
+                {locale === "km" ? (translated.location || location) : location}
+              </p>
+            </div>
+          )}
+          {salary && (
+            <div className="min-w-0 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-3 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-100">
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+                <Wallet className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <p className="text-xs font-semibold">{t("Salary", locale)}</p>
+              </div>
+              <p className="mt-1.5 break-words text-[15px] font-bold leading-snug tabular-nums tracking-tight">
+                {formatSalaryDisplay(salary, locale)}
+              </p>
+            </div>
+          )}
         </div>
-        <div className="min-w-0 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-3 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-100">
-          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
-            <Wallet className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <p className="text-xs font-semibold">{t("Salary", locale)}</p>
-          </div>
-          <p className="mt-1.5 break-words text-[15px] font-bold leading-snug tabular-nums tracking-tight">
-            {salary ? formatSalaryDisplay(salary, locale) : notProvided}
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Clearly labeled job facts: the location, sector, and terms are visible without opening the job. */}
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl bg-secondary/35 p-3.5">
-        <JobInfo className="col-span-2" icon={<Building2 className="h-4 w-4" />} label={t("Organisation", locale)} value={company ?? notProvided} />
-        <JobInfo icon={<Layers3 className="h-4 w-4" />} label={t("Sector", locale)} value={field ? (locale === "km" ? (translated.field || t(field, locale)) : field) : notProvided} />
-        <JobInfo icon={<Briefcase className="h-4 w-4" />} label={t("Job Type", locale)} value={type ? (locale === "km" ? (translated.type || t(type, locale)) : type) : notProvided} />
-        <JobInfo icon={<Award className="h-4 w-4" />} label={t("Seniority", locale)} value={seniority ? (locale === "km" ? (translated.seniority || seniority) : seniority) : notProvided} />
-        <JobInfo icon={<Languages className="h-4 w-4" />} label={t("Languages Required", locale)} value={language ? (locale === "km" ? (translated.language || language) : language) : notProvided} />
-        <JobInfo icon={<CalendarDays className="h-4 w-4" />} label={t("Closing Date", locale)} value={closingDate ?? notProvided} />
-        <JobInfo icon={<CalendarDays className="h-4 w-4" />} label={t("Added", locale)} value={fetchedDate ?? notProvided} />
-        <div className="col-span-2 min-w-0">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Tags className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="text-[13px] font-medium">{t("Skills", locale)}</span>
-          </div>
-          {skills.length > 0 ? (
+        {company && <JobInfo className="col-span-2" icon={<Building2 className="h-4 w-4" />} label={t("Organisation", locale)} value={company} />}
+        {field && <JobInfo icon={<Layers3 className="h-4 w-4" />} label={t("Sector", locale)} value={locale === "km" ? (translated.field || t(field, locale)) : field} />}
+        <JobInfo icon={<Briefcase className="h-4 w-4" />} label={t("Job Type", locale)} value={locale === "km" ? (translated.type || t(type, locale)) : type} />
+        {seniority && <JobInfo icon={<Award className="h-4 w-4" />} label={t("Seniority", locale)} value={locale === "km" ? (translated.seniority || seniority) : seniority} />}
+        {language && <JobInfo icon={<Languages className="h-4 w-4" />} label={t("Languages Required", locale)} value={locale === "km" ? (translated.language || language) : language} />}
+        {closingDate && <JobInfo icon={<CalendarDays className="h-4 w-4" />} label={t("Closing Date", locale)} value={closingDate} />}
+        {fetchedDate && <JobInfo icon={<CalendarDays className="h-4 w-4" />} label={t("Added", locale)} value={fetchedDate} />}
+        {skills.length > 0 && (
+          <div className="col-span-2 min-w-0">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Tags className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="text-[13px] font-medium">{t("Skills", locale)}</span>
+            </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {skills.map((skill, index) => (
                 <span key={`${skill}-${index}`} className="rounded-md border border-border bg-card px-2 py-1 text-sm leading-snug text-foreground">
@@ -365,8 +371,8 @@ export function JobCard({
                 </span>
               ))}
             </div>
-          ) : <p className="mt-0.5 text-[15px] font-medium text-foreground">{notProvided}</p>}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* ── 6. Footer: Source Attribution & 1-Tap Share ── */}

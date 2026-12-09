@@ -35,7 +35,20 @@ const COMPANY_PALETTES = [
 ]
 
 export function JobDetailsScreen() {
-  const { selectedJobId, closeJob, openedFromShare, seeMoreJobs, toggleSaved, isSaved, allJobs, recommendedJobs, locale } = useApp()
+  const {
+    selectedJobId,
+    closeJob,
+    openedFromShare,
+    isNewUser,
+    onboardingSeen,
+    markApplyFromShare,
+    seeMoreJobs,
+    toggleSaved,
+    isSaved,
+    allJobs,
+    recommendedJobs,
+    locale,
+  } = useApp()
   const [toast, setToast] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
 
@@ -87,9 +100,30 @@ export function JobDetailsScreen() {
     else if (result === "failed") showToast(locale === "km" ? "មិនអាចចែករំលែកបានទេ។ សូមព្យាយាមម្ដងទៀត។" : "Could not share — try again")
   }
 
+  useEffect(() => {
+    if (!openedFromShare || !isNewUser || onboardingSeen) return
+    try {
+      const tg = (window as any).Telegram?.WebApp
+      if (!tg?.isVersionAtLeast?.("6.1") || !tg?.BackButton) return
+      tg.BackButton.show()
+      tg.BackButton.onClick(closeJob)
+      return () => {
+        try {
+          tg.BackButton.offClick(closeJob)
+          tg.BackButton.hide()
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [openedFromShare, isNewUser, onboardingSeen, closeJob])
+
   function handleApply() {
     if (!job) return
     trackEvent("job_apply_clicked", { job_id: job.id, job_title: job.title })
+    markApplyFromShare()
     openApplyUrl(job.applyUrl)
   }
 
@@ -208,17 +242,48 @@ export function JobDetailsScreen() {
         )}
 
         {/* Key facts grid */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Fact icon={<MapPin className="h-4 w-4" />} label={t("Location", locale)} value={locale === "km" ? (translatedDetails.location || formatLocationDisplay(job.locationLabel, locale)) : job.locationLabel} locale={locale} />
-          <Fact icon={<Briefcase className="h-4 w-4" />} label={t("Job type", locale)} value={locale === "km" ? (translatedDetails.type || t(job.typeLabel, locale)) : job.typeLabel} locale={locale} />
-          <Fact
-            icon={<span className="text-xs font-bold leading-none">$</span>}
-            label={t("Salary", locale)}
-            value={formatSalaryDisplay(job.salary && job.salary !== "Negotiable" ? job.salary : undefined, locale)}
-            locale={locale}
-          />
-          <Fact icon={<Tag className="h-4 w-4" />} label={t("Category", locale)} value={locale === "km" ? (translatedDetails.field || t(job.fieldLabel, locale)) : job.fieldLabel} locale={locale} />
-        </div>
+        {(() => {
+          const isProvided = (val?: string | null) => {
+            if (!val) return false
+            const lower = val.trim().toLowerCase()
+            return Boolean(lower && lower !== "not specified" && lower !== "not provided" && lower !== "n/a")
+          }
+          const effectiveType = isProvided(job.typeLabel) ? job.typeLabel : "Full-time"
+          return (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {isProvided(job.locationLabel) && (
+                <Fact
+                  icon={<MapPin className="h-4 w-4" />}
+                  label={t("Location", locale)}
+                  value={locale === "km" ? (translatedDetails.location || formatLocationDisplay(job.locationLabel, locale)) : job.locationLabel}
+                  locale={locale}
+                />
+              )}
+              <Fact
+                icon={<Briefcase className="h-4 w-4" />}
+                label={t("Job type", locale)}
+                value={locale === "km" ? (isProvided(job.typeLabel) ? (translatedDetails.type || t(effectiveType, locale)) : t("Full-time", locale)) : effectiveType}
+                locale={locale}
+              />
+              {isProvided(job.salary) && (
+                <Fact
+                  icon={<span className="text-xs font-bold leading-none">$</span>}
+                  label={t("Salary", locale)}
+                  value={formatSalaryDisplay(job.salary && job.salary !== "Negotiable" ? job.salary : undefined, locale)}
+                  locale={locale}
+                />
+              )}
+              {isProvided(job.fieldLabel) && (
+                <Fact
+                  icon={<Tag className="h-4 w-4" />}
+                  label={t("Category", locale)}
+                  value={locale === "km" ? (translatedDetails.field || t(job.fieldLabel, locale)) : job.fieldLabel}
+                  locale={locale}
+                />
+              )}
+            </div>
+          )
+        })()}
 
         {/* Source Attribution Card / Direct Company Card */}
         {job.isDirect ? (
@@ -259,7 +324,6 @@ export function JobDetailsScreen() {
                     <p className="text-xs font-semibold text-foreground truncate">
                       {t("Discovered on", locale)} {source.name}
                     </p>
-                    <ShieldCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                   </div>
                   {source.description && (
                     <p className="text-[11px] text-muted-foreground truncate">

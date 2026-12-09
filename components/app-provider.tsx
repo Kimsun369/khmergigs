@@ -74,7 +74,11 @@ interface AppState {
   openJob: (id: string) => void
   closeJob: () => void
   openedFromShare: boolean
+  isNewUser: boolean
+  onboardingSeen: boolean
+  markApplyFromShare: () => void
   seeMoreJobs: () => void
+  resetProfile: () => void
   isSaved: (id: string) => boolean
   toggleSaved: (id: string, job?: Job) => void
   clearError: () => void
@@ -93,6 +97,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
   const [previousScreen, setPreviousScreen] = useState<Screen>("home")
   const [openedFromShare, setOpenedFromShare] = useState(false)
+  const [prefsLoaded, setPrefsLoaded] = useState(false)
+  const [onboardingSeen, setOnboardingSeen] = useState(false)
+  const applyFromShareRef = useRef(false)
   const [telegramUser, setTelegramUser] = useState<TelegramUser | null>(null)
   const [locale, setLocaleState] = useState<Locale>("km") // Default to Khmer for local users
   const [error, setError] = useState<string | null>(null)
@@ -249,6 +256,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (!user) {
         // No Telegram user (browser preview, etc.) — still go to Home.
+        setPrefsLoaded(true)
         setScreen("home")
         void loadJobs(EMPTY_PREFS)
         return
@@ -261,6 +269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (storedPrefs) {
         // Fast path: we have local prefs → go straight to home, zero n8n calls.
         setPreferences(storedPrefs)
+        setPrefsLoaded(true)
 
         // Load saved job ids from storage in parallel with jobs fetch.
         const storedIds = await loadSavedJobIds()
@@ -285,6 +294,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           location: profile.location,
         }
         setPreferences(prefs)
+        setPrefsLoaded(true)
         // Persist for future sessions (no more n8n profile calls).
         void savePreferencesToStorage(prefs)
         setScreen("home")
@@ -292,6 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else {
         // New user with no preferences — land on Home; For You tab shows onboarding.
         trackEvent("onboarding_started")
+        setPrefsLoaded(true)
         setScreen("home")
         void loadJobs(EMPTY_PREFS)
       }
@@ -318,7 +329,88 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const goTo = useCallback((next: Screen) => setScreen(next), [])
 
-  const startOnboarding = useCallback(() => setScreen("onboarding"), [])
+  const isNewUser =
+    prefsLoaded && !preferences.jobType && !preferences.field && !preferences.location
+
+  const clearApplyFromShare = useCallback(() => {
+    applyFromShareRef.current = false
+    try {
+      sessionStorage.removeItem("kg_apply_from_share")
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const openOnboardingCleanly = useCallback(() => {
+    clearApplyFromShare()
+    setOpenedFromShare(false)
+    setSelectedJobId(null)
+    setOnboardingSeen(true)
+    setScreen("onboarding")
+  }, [clearApplyFromShare])
+
+  const markApplyFromShare = useCallback(() => {
+    if (!openedFromShare || !isNewUser || onboardingSeen) return
+    applyFromShareRef.current = true
+    try {
+      sessionStorage.setItem("kg_apply_from_share", "1")
+    } catch {
+      // ignore
+    }
+  }, [openedFromShare, isNewUser, onboardingSeen])
+
+  useEffect(() => {
+    if (screen === "onboarding") {
+      setOnboardingSeen(true)
+      clearApplyFromShare()
+      try {
+        const tg = (window as any).Telegram?.WebApp
+        if (tg?.isVersionAtLeast?.("6.1") && tg?.BackButton) {
+          tg.BackButton.hide()
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [screen, clearApplyFromShare])
+
+  useEffect(() => {
+    if (!isNewUser || onboardingSeen) return
+
+    const handleReturn = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return
+      let flagged = applyFromShareRef.current
+      if (!flagged) {
+        try {
+          flagged = sessionStorage.getItem("kg_apply_from_share") === "1"
+        } catch {
+          // ignore
+        }
+      }
+      if (flagged) {
+        openOnboardingCleanly()
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleReturn)
+    const tg = (window as any).Telegram?.WebApp
+    if (typeof tg?.onEvent === "function") {
+      tg.onEvent("activated", handleReturn)
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleReturn)
+      if (typeof tg?.offEvent === "function") {
+        tg.offEvent("activated", handleReturn)
+      }
+    }
+  }, [isNewUser, onboardingSeen, openOnboardingCleanly])
+
+  const startOnboarding = useCallback(() => {
+    setOnboardingSeen(true)
+    clearApplyFromShare()
+    setScreen("onboarding")
+  }, [clearApplyFromShare])
 
   const completeOnboarding = useCallback(
     async (prefs: Preferences) => {
@@ -374,17 +466,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const closeJob = useCallback(() => {
+    if (openedFromShare && isNewUser && !onboardingSeen) {
+      openOnboardingCleanly()
+      return
+    }
     setOpenedFromShare(false)
     setSelectedJobId(null)
     setScreen(previousScreen)
-  }, [previousScreen])
+  }, [openedFromShare, isNewUser, onboardingSeen, openOnboardingCleanly, previousScreen])
 
   const seeMoreJobs = useCallback(() => {
+    if (isNewUser && !onboardingSeen) {
+      openOnboardingCleanly()
+      return
+    }
     setOpenedFromShare(false)
     setSelectedJobId(null)
-    const hasPrefs = Boolean(preferences.jobType || preferences.field || preferences.location)
-    setScreen(hasPrefs ? "jobs" : "onboarding")
-  }, [preferences])
+    setScreen("jobs")
+  }, [isNewUser, onboardingSeen, openOnboardingCleanly])
+
+  const resetProfile = useCallback(() => {
+    clearApplyFromShare()
+    setPreferences(EMPTY_PREFS)
+    setSavedJobIds([])
+    setRecommendedJobs([])
+    setOpenedFromShare(false)
+    setSelectedJobId(null)
+    setOnboardingSeen(false)
+    void saveSavedJobIds([])
+    try {
+      localStorage.removeItem("kg_prefs")
+      localStorage.removeItem("kg_saved_jobs")
+      localStorage.removeItem("kg_saved_count")
+      localStorage.removeItem("kg_first_open_recorded")
+      const cloud = (window as any).Telegram?.WebApp?.CloudStorage
+      if (cloud?.removeItems) {
+        cloud.removeItems(["kg_prefs", "kg_saved_jobs", "kg_saved_count"])
+      } else if (cloud?.removeItem) {
+        cloud.removeItem("kg_prefs")
+        cloud.removeItem("kg_saved_jobs")
+        cloud.removeItem("kg_saved_count")
+      }
+    } catch {
+      // ignore
+    }
+    setScreen("home")
+  }, [clearApplyFromShare])
 
   const clearError = useCallback(() => setError(null), [])
 
@@ -430,7 +557,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openJob,
       closeJob,
       openedFromShare,
+      isNewUser,
+      onboardingSeen,
+      markApplyFromShare,
       seeMoreJobs,
+      resetProfile,
       isSaved,
       toggleSaved,
       clearError,
@@ -459,7 +590,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openJob,
       closeJob,
       openedFromShare,
+      isNewUser,
+      onboardingSeen,
+      markApplyFromShare,
       seeMoreJobs,
+      resetProfile,
       isSaved,
       toggleSaved,
       clearError,

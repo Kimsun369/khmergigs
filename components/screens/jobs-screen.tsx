@@ -41,8 +41,30 @@ export function JobsScreen() {
     preferences.field !== null ||
     preferences.location !== null
 
-  // Show jobs: recommended if prefs set, otherwise top jobs from all jobs
-  const displayJobs = hasPreferences ? recommendedJobs : allJobs.slice(0, 10)
+  // Honest "no match" fallback: same field in Phnom Penh or Remote, then same field, then all jobs
+  const noExactMatch = hasPreferences && recommendedJobs.length === 0 && allJobs.length > 0
+  const fallbackJobs = noExactMatch
+    ? (() => {
+        const field = preferences.field?.toLowerCase() ?? ""
+        const sameField = field
+          ? allJobs.filter((j) => j.fieldLabel?.toLowerCase().includes(field))
+          : []
+        const inPhnomPenhOrRemote = sameField.filter((j) => {
+          const loc = (j.locationLabel ?? "").toLowerCase()
+          return loc.includes("phnom penh") || loc.includes("remote")
+        })
+        if (inPhnomPenhOrRemote.length > 0) return inPhnomPenhOrRemote.slice(0, 10)
+        if (sameField.length > 0) return sameField.slice(0, 10)
+        return allJobs.slice(0, 10)
+      })()
+    : []
+
+  // Show jobs: recommended if prefs set, otherwise fallback or top jobs
+  const displayJobs = hasPreferences
+    ? recommendedJobs.length > 0
+      ? recommendedJobs
+      : fallbackJobs
+    : allJobs.slice(0, 10)
   const isLoading = displayJobs.length === 0 && !jobsError
 
   const summary = [
@@ -140,9 +162,11 @@ export function JobsScreen() {
           <EmptyState onEdit={editPreferences} />
         ) : (
           <>
-            {hasPreferences && recommendedJobs.length === 0 && allJobs.length > 0 && (
+            {noExactMatch && (
               <div className="rounded-xl bg-secondary/50 px-4 py-3 text-sm text-muted-foreground">
-                {t("No exact matches — showing all available jobs instead.", locale)}{" "}
+                {locale === "km"
+                  ? "មិនមានការងារដែលត្រូវនឹងជម្រើសទាំងអស់ទេ — កំពុងបង្ហាញការងារស្រដៀងគ្នានៅភ្នំពេញ ឬធ្វើការពីចម្ងាយ។"
+                  : "No exact matches — showing similar jobs in Phnom Penh or Remote."}{" "}
                 <button
                   type="button"
                   className="font-medium text-primary underline-offset-2 hover:underline"

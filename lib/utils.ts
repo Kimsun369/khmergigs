@@ -22,67 +22,152 @@ export function openApplyUrl(url: string): void {
 }
 
 /**
- * Builds a shareable job URL that opens the job directly in the Mini App / Web App.
+ * Builds a shareable job URL that opens the job directly in the Telegram Mini App
+ * (or falls back to the Vercel web URL if NEXT_PUBLIC_TG_APP_SHORT_NAME is unset).
  */
 export function buildJobUrl(jobId: string): string {
-  if (typeof window !== 'undefined') {
-    const origin = window.location.origin
-    return `${origin}?job=${encodeURIComponent(jobId)}`
+  const appShortName = process.env.NEXT_PUBLIC_TG_APP_SHORT_NAME?.trim()
+  if (!appShortName) {
+    return `https://khmergigsinterface.vercel.app?job=${encodeURIComponent(jobId)}`
   }
-  return `https://khmergigsinterface.vercel.app?job=${encodeURIComponent(jobId)}`
+
+  const shortId = jobId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12)
+  const baseParam = `job_${shortId}`
+  const userId =
+    typeof window !== 'undefined'
+      ? (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id
+      : undefined
+
+  let startParam = baseParam
+  if (userId !== undefined && userId !== null && String(userId).trim() !== '') {
+    const withRef = `${baseParam}_r_${String(userId).replace(/[^A-Za-z0-9_-]/g, '')}`
+    if (withRef.length <= 64) {
+      startParam = withRef
+    }
+  }
+
+  return `https://t.me/khmergigbot/${appShortName}?startapp=${startParam}`
+}
+
+export const SHARE_CARD_LABELS = {
+  brandHeader: '✅ KhmerGigs · ការងារនៅកម្ពុជា',
+  km: {
+    header: '🇰🇭 ភាសាខ្មែរ',
+    location: '📍 ទីតាំង៖',
+    salary: '💰 ប្រាក់ខែ៖',
+    type: '🕒 ប្រភេទ៖',
+    closes: '📅 ផុតកំណត់៖',
+    negotiable: 'ចរចា',
+  },
+  en: {
+    header: '🇬🇧 English',
+    location: '📍 Location:',
+    salary: '💰 Salary:',
+    type: '🕒 Type:',
+    closes: '📅 Closes:',
+    negotiable: 'Negotiable',
+  },
+  cta: '👇 ចុចប៊ូតុងខាងក្រោម · Tap the button below',
+  button: '👉 បើកការងារ · Open job',
+  citiesKm: {
+    'phnom penh': 'ភ្នំពេញ',
+    'siem reap': 'សៀមរាប',
+    battambang: 'បាត់ដំបង',
+    sihanoukville: 'ព្រះសីហនុ',
+    kampot: 'កំពត់',
+  } as Record<string, string>,
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function isRealValue(val?: string | null): val is string {
+  if (!val) return false
+  const trimmed = val.trim()
+  if (!trimmed) return false
+  const lower = trimmed.toLowerCase()
+  return lower !== 'not specified' && lower !== 'n/a' && lower !== 'company not listed'
+}
+
+function translateCityKm(location: string): string {
+  const lower = location.toLowerCase()
+  for (const [enCity, kmCity] of Object.entries(SHARE_CARD_LABELS.citiesKm)) {
+    if (lower.includes(enCity)) {
+      return kmCity
+    }
+  }
+  return location
+}
+
+function formatSalary(salary: string, lang: 'km' | 'en'): string {
+  const lower = salary.trim().toLowerCase()
+  if (lower === 'negotiable' || lower === 'salary negotiable') {
+    return SHARE_CARD_LABELS[lang].negotiable
+  }
+  return salary.trim()
 }
 
 /**
- * Builds a formatted share message for friends:
- * 1. Title of the job (+ Company if available)
- * 2. Link CTA to open directly in the KhmerGigs Mini App
- * 3. The job sources and original application link
+ * Builds the clean bilingual job card text for both Telegram HTML cards and plain-text fallback.
  */
-export function buildShareMessage(job: Job): string {
-  const lines: string[] = []
-
-  // 1. Title of the job (+ company)
-  const hasCompany = job.company && job.company !== 'N/A' && job.company !== 'Company not listed'
-  if (hasCompany) {
-    lines.push(`💼 *${job.title}* at ${job.company}`)
-  } else {
-    lines.push(`💼 *${job.title}*`)
+export function buildShareCardText(job: Job, options?: { html?: boolean }): string {
+  const html = options?.html ?? false
+  const fmt = (s: string) => {
+    const noAsterisks = s.replace(/\*/g, '').trim()
+    return html ? escapeHtml(noAsterisks) : noAsterisks
   }
 
-  // Location, Salary, Employment Type
-  const details: string[] = []
-  if (job.locationLabel) details.push(`📍 ${job.locationLabel}`)
-  if (job.salary && job.salary !== 'Negotiable') details.push(`💰 ${job.salary}`)
-  if (job.typeLabel) details.push(`⏱ ${job.typeLabel}`)
-  if (details.length > 0) {
-    lines.push(details.join(' • '))
+  const lines: string[] = [SHARE_CARD_LABELS.brandHeader, '']
+  const title = fmt(job.title || 'KhmerGigs Job')
+  lines.push(html ? `💼 <b>${title}</b>` : `💼 ${title}`)
+
+  if (isRealValue(job.company)) {
+    lines.push(`🏢 ${fmt(job.company)}`)
   }
 
-  lines.push('')
+  const hasLocation = isRealValue(job.locationLabel)
+  const hasSalary = isRealValue(job.salary)
+  const hasType = isRealValue(job.typeLabel)
+  const hasClosing = isRealValue(job.closingDate)
 
-  // 2. Link CTA to link to the Mini App
-  const appUrl = buildJobUrl(job.id)
-  lines.push(`👉 Open Job in KhmerGigs Mini App:`)
-  lines.push(appUrl)
+  const kmLines: string[] = []
+  if (hasLocation) kmLines.push(`${SHARE_CARD_LABELS.km.location} ${fmt(translateCityKm(job.locationLabel!))}`)
+  if (hasSalary) kmLines.push(`${SHARE_CARD_LABELS.km.salary} ${fmt(formatSalary(job.salary!, 'km'))}`)
+  if (hasType) kmLines.push(`${SHARE_CARD_LABELS.km.type} ${fmt(job.typeLabel!)}`)
+  if (hasClosing) kmLines.push(`${SHARE_CARD_LABELS.km.closes} ${fmt(job.closingDate!)}`)
 
-  // 3. The Job Sources
-  const sourceName = job.source?.trim()
-  const applyLink = job.applyUrl?.trim()
-
-  if (sourceName || applyLink) {
+  if (kmLines.length > 0) {
     lines.push('')
-    if (sourceName) {
-      lines.push(`📌 Job Source: ${sourceName}`)
-    }
-    if (applyLink && applyLink !== appUrl) {
-      lines.push(`🔗 Original Post / Apply: ${applyLink}`)
-    }
+    lines.push(SHARE_CARD_LABELS.km.header)
+    lines.push(...kmLines)
+  }
+
+  const enLines: string[] = []
+  if (hasLocation) enLines.push(`${SHARE_CARD_LABELS.en.location} ${fmt(job.locationLabel!)}`)
+  if (hasSalary) enLines.push(`${SHARE_CARD_LABELS.en.salary} ${fmt(formatSalary(job.salary!, 'en'))}`)
+  if (hasType) enLines.push(`${SHARE_CARD_LABELS.en.type} ${fmt(job.typeLabel!)}`)
+  if (hasClosing) enLines.push(`${SHARE_CARD_LABELS.en.closes} ${fmt(job.closingDate!)}`)
+
+  if (enLines.length > 0) {
+    lines.push('')
+    lines.push(SHARE_CARD_LABELS.en.header)
+    lines.push(...enLines)
   }
 
   lines.push('')
-  lines.push(`🇰🇭 Find more opportunities on KhmerGigs`)
+  lines.push(SHARE_CARD_LABELS.cta)
 
   return lines.join('\n')
+}
+
+/**
+ * Builds a clean plain-text share message for fallback channels.
+ */
+export function buildShareMessage(job: Job): string {
+  const card = buildShareCardText(job, { html: false })
+  const appUrl = buildJobUrl(job.id)
+  return `${card}\n${appUrl}`
 }
 
 /**
@@ -97,7 +182,30 @@ export async function shareJob(job: Job): Promise<'telegram' | 'native' | 'clipb
   const fullText = buildShareMessage(job)
   const appUrl = buildJobUrl(job.id)
 
-  // 1. Telegram WebApp: open Telegram's native share-to-chat dialog
+  // 1. Telegram WebApp: prepared inline message card via @khmergigbot (Bot API 8.0+)
+  try {
+    const tg = (window as any).Telegram?.WebApp
+    if (typeof tg?.shareMessage === 'function' && tg?.initData) {
+      const res = await fetch('/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: job.id, initData: tg.initData }),
+      })
+      if (res.ok) {
+        const data = (await res.json()) as { preparedMessageId?: string }
+        if (data?.preparedMessageId) {
+          const sent = await new Promise<boolean>((resolve) => {
+            tg.shareMessage(data.preparedMessageId, (ok: boolean) => resolve(Boolean(ok)))
+          })
+          if (sent) return 'telegram'
+        }
+      }
+    }
+  } catch {
+    // fall through to legacy share flow
+  }
+
+  // 2. Telegram WebApp: open Telegram's native share-to-chat dialog
   try {
     const tg = (window as any).Telegram?.WebApp
     if (tg?.openTelegramLink) {
