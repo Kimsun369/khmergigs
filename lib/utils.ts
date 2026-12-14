@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import type { Job } from './types'
+import { t, translateDynamicToKhmer } from './translation'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -25,50 +26,90 @@ export function openApplyUrl(url: string): void {
  * Builds a shareable job URL that opens the job directly in the Telegram Mini App
  * (or falls back to the Vercel web URL if NEXT_PUBLIC_TG_APP_SHORT_NAME is unset).
  */
-export function buildJobUrl(jobId: string): string {
-  const appShortName = process.env.NEXT_PUBLIC_TG_APP_SHORT_NAME?.trim()
-  if (!appShortName) {
-    return `https://khmergigsinterface.vercel.app?job=${encodeURIComponent(jobId)}`
-  }
-
-  const shortId = jobId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12)
-  const baseParam = `job_${shortId}`
-  const userId =
+function resolveSharerUserId(sharerUserId?: string | number) {
+  const userId = sharerUserId ?? (
     typeof window !== 'undefined'
       ? (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id
       : undefined
+  )
+  return userId === undefined || userId === null
+    ? undefined
+    : String(userId).replace(/[^0-9]/g, '')
+}
 
+const LIVE_TG_BOT_USERNAME = "khmergigbot"
+const LIVE_SITE_URL = "https://khmergigsinterface.vercel.app"
+
+function isTestApp(): boolean {
+  return process.env.KG_APP_ENV === "test"
+}
+
+function getSiteUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim()
+  if (configured) return configured
+  return isTestApp() ? "" : LIVE_SITE_URL
+}
+
+function getBotUsername(): string {
+  const configured = process.env.NEXT_PUBLIC_TG_BOT_USERNAME?.trim().replace(/^@/, "")
+  if (configured) return configured
+  return isTestApp() ? "" : LIVE_TG_BOT_USERNAME
+}
+
+/** Builds a site URL that opens a specific job in the Mini App. */
+export function buildWebJobUrl(jobId: string, sharerUserId?: string | number): string {
+  const siteUrl = getSiteUrl()
+  if (!siteUrl) return ""
+  const params = new URLSearchParams({ job: jobId })
+  const cleanUserId = resolveSharerUserId(sharerUserId)
+  if (cleanUserId) params.set("ref", cleanUserId)
+  return siteUrl.replace(/\/+$/, "") + "?" + params.toString()
+}
+
+export function buildJobUrl(jobId: string, sharerUserId?: string | number): string {
+  const appShortName = process.env.NEXT_PUBLIC_TG_APP_SHORT_NAME?.trim()
+  const botUsername = getBotUsername()
+  if (isTestApp()) {
+    // Require all test destinations so a misconfigured test build never falls
+    // back to the live bot or site.
+    if (!getSiteUrl() || !appShortName || !botUsername) return ""
+  } else {
+    if (!appShortName) return buildWebJobUrl(jobId, sharerUserId)
+    if (!botUsername) return buildWebJobUrl(jobId, sharerUserId)
+  }
+
+  const shortId = jobId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 12)
+  const baseParam = "job_" + shortId
+  const cleanUserId = resolveSharerUserId(sharerUserId)
   let startParam = baseParam
-  if (userId !== undefined && userId !== null && String(userId).trim() !== '') {
-    const withRef = `${baseParam}_r_${String(userId).replace(/[^A-Za-z0-9_-]/g, '')}`
+  if (cleanUserId) {
+    const withRef = baseParam + "_r_" + cleanUserId
     if (withRef.length <= 64) {
       startParam = withRef
     }
   }
 
-  return `https://t.me/khmergigbot/${appShortName}?startapp=${startParam}`
+  return "https://t.me/" + botUsername + "/" + appShortName + "?startapp=" + startParam
 }
 
 export const SHARE_CARD_LABELS = {
-  brandHeader: '✅ KhmerGigs · ការងារនៅកម្ពុជា',
   km: {
-    header: '🇰🇭 ភាសាខ្មែរ',
+    title: 'មុខតំណែង៖',
+    company: 'ក្រុមហ៊ុន៖',
     location: '📍 ទីតាំង៖',
     salary: '💰 ប្រាក់ខែ៖',
-    type: '🕒 ប្រភេទ៖',
     closes: '📅 ផុតកំណត់៖',
     negotiable: 'ចរចា',
   },
   en: {
-    header: '🇬🇧 English',
+    title: 'Title:',
+    company: 'Company:',
     location: '📍 Location:',
     salary: '💰 Salary:',
-    type: '🕒 Type:',
     closes: '📅 Closes:',
     negotiable: 'Negotiable',
   },
-  cta: '👇 ចុចប៊ូតុងខាងក្រោម · Tap the button below',
-  button: '👉 បើកការងារ · Open job',
+  button: '🚀 LAUNCH',
   citiesKm: {
     'phnom penh': 'ភ្នំពេញ',
     'siem reap': 'សៀមរាប',
@@ -87,7 +128,7 @@ function isRealValue(val?: string | null): val is string {
   const trimmed = val.trim()
   if (!trimmed) return false
   const lower = trimmed.toLowerCase()
-  return lower !== 'not specified' && lower !== 'n/a' && lower !== 'company not listed'
+  return !['not specified', 'not provided', 'not listed', 'n/a', 'unknown', 'tbd', 'company not listed'].includes(lower)
 }
 
 function translateCityKm(location: string): string {
@@ -111,63 +152,42 @@ function formatSalary(salary: string, lang: 'km' | 'en'): string {
 /**
  * Builds the clean bilingual job card text for both Telegram HTML cards and plain-text fallback.
  */
-export function buildShareCardText(job: Job, options?: { html?: boolean }): string {
+export async function buildShareCardText(job: Job, options?: { html?: boolean }): Promise<string> {
   const html = options?.html ?? false
   const fmt = (s: string) => {
     const noAsterisks = s.replace(/\*/g, '').trim()
     return html ? escapeHtml(noAsterisks) : noAsterisks
   }
 
-  const lines: string[] = [SHARE_CARD_LABELS.brandHeader, '']
-  const title = fmt(job.title || 'KhmerGigs Job')
-  lines.push(html ? `💼 <b>${title}</b>` : `💼 ${title}`)
-
-  if (isRealValue(job.company)) {
-    lines.push(`🏢 ${fmt(job.company)}`)
+  const translateValue = async (value: string) => {
+    const known = t(value, 'km')
+    return known !== value ? known : translateDynamicToKhmer(value)
   }
-
-  const hasLocation = isRealValue(job.locationLabel)
-  const hasSalary = isRealValue(job.salary)
-  const hasType = isRealValue(job.typeLabel)
-  const hasClosing = isRealValue(job.closingDate)
-
-  const kmLines: string[] = []
-  if (hasLocation) kmLines.push(`${SHARE_CARD_LABELS.km.location} ${fmt(translateCityKm(job.locationLabel!))}`)
-  if (hasSalary) kmLines.push(`${SHARE_CARD_LABELS.km.salary} ${fmt(formatSalary(job.salary!, 'km'))}`)
-  if (hasType) kmLines.push(`${SHARE_CARD_LABELS.km.type} ${fmt(job.typeLabel!)}`)
-  if (hasClosing) kmLines.push(`${SHARE_CARD_LABELS.km.closes} ${fmt(job.closingDate!)}`)
-
-  if (kmLines.length > 0) {
-    lines.push('')
-    lines.push(SHARE_CARD_LABELS.km.header)
-    lines.push(...kmLines)
-  }
-
-  const enLines: string[] = []
-  if (hasLocation) enLines.push(`${SHARE_CARD_LABELS.en.location} ${fmt(job.locationLabel!)}`)
-  if (hasSalary) enLines.push(`${SHARE_CARD_LABELS.en.salary} ${fmt(formatSalary(job.salary!, 'en'))}`)
-  if (hasType) enLines.push(`${SHARE_CARD_LABELS.en.type} ${fmt(job.typeLabel!)}`)
-  if (hasClosing) enLines.push(`${SHARE_CARD_LABELS.en.closes} ${fmt(job.closingDate!)}`)
-
-  if (enLines.length > 0) {
-    lines.push('')
-    lines.push(SHARE_CARD_LABELS.en.header)
-    lines.push(...enLines)
-  }
-
-  lines.push('')
-  lines.push(SHARE_CARD_LABELS.cta)
-
-  return lines.join('\n')
+  const fields = [
+    { km: SHARE_CARD_LABELS.km.title, en: SHARE_CARD_LABELS.en.title, value: job.title },
+    { km: SHARE_CARD_LABELS.km.company, en: SHARE_CARD_LABELS.en.company, value: job.company },
+    { km: SHARE_CARD_LABELS.km.location, en: SHARE_CARD_LABELS.en.location, value: job.locationLabel, formatKm: translateCityKm },
+    { km: SHARE_CARD_LABELS.km.salary, en: SHARE_CARD_LABELS.en.salary, value: job.salary, formatEn: (value: string) => formatSalary(value, 'en'), formatKm: (value: string) => formatSalary(value, 'km') },
+    { km: SHARE_CARD_LABELS.km.closes, en: SHARE_CARD_LABELS.en.closes, value: job.closingDate },
+  ]
+  const lines = await Promise.all(fields.map(async ({ km, en, value, formatEn, formatKm }) => {
+    if (!isRealValue(value)) return null
+    const raw = value.trim()
+    const english = formatEn ? formatEn(raw) : raw
+    const translated = await translateValue(raw)
+    const khmer = formatKm ? formatKm(translated) : translated
+    const englishLine = en + " " + fmt(english)
+    const khmerLine = km + " " + fmt(khmer)
+    return html ? "<b>" + khmerLine + "</b>\n" + englishLine : khmerLine + "\n" + englishLine
+  }))
+  return lines.filter((line): line is string => line !== null).join('\n')
 }
 
 /**
  * Builds a clean plain-text share message for fallback channels.
  */
-export function buildShareMessage(job: Job): string {
-  const card = buildShareCardText(job, { html: false })
-  const appUrl = buildJobUrl(job.id)
-  return `${card}\n${appUrl}`
+export async function buildShareMessage(job: Job): Promise<string> {
+  return buildShareCardText(job, { html: false })
 }
 
 /**
@@ -179,8 +199,9 @@ export function buildShareMessage(job: Job): string {
  * Returns: 'telegram' | 'native' | 'clipboard' | 'failed'
  */
 export async function shareJob(job: Job): Promise<'telegram' | 'native' | 'clipboard' | 'failed'> {
-  const fullText = buildShareMessage(job)
   const appUrl = buildJobUrl(job.id)
+  if (!appUrl) return 'failed'
+  const fullText = await buildShareMessage(job)
 
   // 1. Telegram WebApp: prepared inline message card via @khmergigbot (Bot API 8.0+)
   try {
@@ -227,6 +248,7 @@ export async function shareJob(job: Job): Promise<'telegram' | 'native' | 'clipb
       await navigator.share({
         title: `${job.title} — KhmerGigs`,
         text: fullText,
+        url: appUrl,
       })
       return 'native'
     }
@@ -261,6 +283,49 @@ export function trackEvent(
     }
   } catch {
     // ignore tracking failures
+  }
+}
+
+const USAGE_EVENTS = new Set([
+  "new_user",
+  "onboarding_done",
+  "job_opened",
+  "job_shared",
+  "shared_job_opened",
+  "new_user_from_share",
+])
+
+/**
+ * Sends the approved usage events through the same-origin API route.
+ * Telegram initData is verified server-side; the raw Telegram ID is never
+ * included in the event forwarded to n8n.
+ */
+export function trackUsageEvent(
+  event: string,
+  properties?: { job_id?: string; source?: "share_button" | "not_for_you" },
+): void {
+  if (!USAGE_EVENTS.has(event)) return
+  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_ENABLE_N8N_EVENTS !== "true") return
+
+  try {
+    const initData = (window as any).Telegram?.WebApp?.initData
+    if (typeof initData !== "string" || !initData) return
+
+    void fetch("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event,
+        ...(properties?.job_id ? { job_id: properties.job_id } : {}),
+        ...(properties?.source ? { source: properties.source } : {}),
+        initData,
+      }),
+      keepalive: true,
+    }).catch(() => {
+      // Usage tracking must never block the app or trigger a retry.
+    })
+  } catch {
+    // Ignore unavailable browser or Telegram APIs.
   }
 }
 

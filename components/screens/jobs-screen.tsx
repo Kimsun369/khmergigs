@@ -8,7 +8,9 @@ import { OnboardingFlow } from "@/components/onboarding-flow"
 import { Button } from "@/components/ui/button"
 import { FIELDS, JOB_TYPES, LOCATIONS, labelFor } from "@/lib/options"
 import type { Preferences } from "@/lib/types"
-import { trackEvent } from "@/lib/utils"
+import { shareJob, trackEvent, trackUsageEvent } from "@/lib/utils"
+import { isJobExpired } from "@/lib/api"
+import { NotForYouShareBox } from "@/components/screens/job-details-screen"
 import { t } from "@/lib/translation"
 import { LanguageToggle } from "@/components/language-toggle"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -41,21 +43,22 @@ export function JobsScreen() {
     preferences.field !== null ||
     preferences.location !== null
 
-  // Honest "no match" fallback: same field in Phnom Penh or Remote, then same field, then all jobs
+  // A recommendation is a match only when the recommender gave it a positive score.
   const noExactMatch = hasPreferences && recommendedJobs.length === 0 && allJobs.length > 0
+  const freshJobs = allJobs.filter((job) => !isJobExpired(job)).sort((a, b) => {
+    const date = (job: typeof a) => new Date(job.postedAt || job.fetchedAt || 0).getTime() || 0
+    return date(b) - date(a)
+  })
   const fallbackJobs = noExactMatch
     ? (() => {
-        const field = preferences.field?.toLowerCase() ?? ""
-        const sameField = field
-          ? allJobs.filter((j) => j.fieldLabel?.toLowerCase().includes(field))
+        const sameField = preferences.field
+          ? freshJobs.filter((j) => j.fieldKey === preferences.field)
           : []
         const inPhnomPenhOrRemote = sameField.filter((j) => {
-          const loc = (j.locationLabel ?? "").toLowerCase()
-          return loc.includes("phnom penh") || loc.includes("remote")
+          return j.locationKey === "phnom-penh" || j.locationKey === "remote"
         })
         if (inPhnomPenhOrRemote.length > 0) return inPhnomPenhOrRemote.slice(0, 10)
-        if (sameField.length > 0) return sameField.slice(0, 10)
-        return allJobs.slice(0, 10)
+        return freshJobs.slice(0, 10)
       })()
     : []
 
@@ -64,8 +67,19 @@ export function JobsScreen() {
     ? recommendedJobs.length > 0
       ? recommendedJobs
       : fallbackJobs
-    : allJobs.slice(0, 10)
-  const isLoading = displayJobs.length === 0 && !jobsError
+    : freshJobs.slice(0, 10)
+  const isLoading = displayJobs.length === 0 && allJobs.length === 0 && !jobsError
+  const canSharePreparedCard = typeof window !== "undefined" && (() => {
+    const tg = (window as any).Telegram?.WebApp
+    return typeof tg?.shareMessage === "function" && Boolean(tg?.initData)
+  })()
+  const fallbackShareJob = fallbackJobs[0]
+  const shareFallback = async () => {
+    if (!fallbackShareJob) return
+    trackEvent("job_shared", { job_id: fallbackShareJob.id, job_title: fallbackShareJob.title, source: "not_for_you" })
+    trackUsageEvent("job_shared", { job_id: fallbackShareJob.id, source: "not_for_you" })
+    await shareJob(fallbackShareJob)
+  }
 
   const summary = [
     `${t("Work type", locale)}: ${preferences.jobType ? t(labelFor(JOB_TYPES, preferences.jobType), locale) : t("Not selected", locale)}`,
@@ -164,9 +178,14 @@ export function JobsScreen() {
           <>
             {noExactMatch && (
               <div className="rounded-xl bg-secondary/50 px-4 py-3 text-sm text-muted-foreground">
-                {locale === "km"
-                  ? "មិនមានការងារដែលត្រូវនឹងជម្រើសទាំងអស់ទេ — កំពុងបង្ហាញការងារស្រដៀងគ្នានៅភ្នំពេញ ឬធ្វើការពីចម្ងាយ។"
-                  : "No exact matches — showing similar jobs in Phnom Penh or Remote."}{" "}
+                <p>No exact match for {preferences.field ? t(labelFor(FIELDS, preferences.field), "en") : "your field"} in {preferences.location ? t(labelFor(LOCATIONS, preferences.location), "en") : "your place"} yet.</p>
+                <p className="mt-1" lang="km">
+                  {"មិនទាន់មានការងារដែលត្រូវនឹង" + (preferences.field ? " " + t(labelFor(FIELDS, preferences.field), "km") : " វិស័យរបស់អ្នក") + " នៅ" + (preferences.location ? " " + t(labelFor(LOCATIONS, preferences.location), "km") : " ទីតាំងរបស់អ្នក") + "នៅឡើយទេ។"}
+                </p>
+                <p className="mt-1 text-xs">
+                  {locale === "km"
+                    ? "កំពុងបង្ហាញការងារក្នុងវិស័យដូចគ្នានៅភ្នំពេញ ឬធ្វើការពីចម្ងាយ។"
+                    : "Showing the same field in Phnom Penh or Remote, then the newest jobs."}{" "}
                 <button
                   type="button"
                   className="font-medium text-primary underline-offset-2 hover:underline"
@@ -174,7 +193,11 @@ export function JobsScreen() {
                 >
                   {t("Adjust preferences", locale)}
                 </button>
+                </p>
               </div>
+            )}
+            {noExactMatch && canSharePreparedCard && fallbackShareJob && (
+              <NotForYouShareBox locale={locale} onShare={() => void shareFallback()} disabled={false} prominent />
             )}
             {displayJobs.map((job, i) => (
               <div

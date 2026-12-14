@@ -34,7 +34,7 @@ import {
   savePreferencesToStorage,
   saveSavedJobIds,
 } from "@/lib/storage"
-import { trackEvent } from "@/lib/utils"
+import { trackEvent, trackUsageEvent } from "@/lib/utils"
 
 export type Screen =
   | "checking"
@@ -171,6 +171,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const parsedStart = parseJobStartParam(getStartParam())
       const params = new URLSearchParams(window.location.search)
       const targetId = parsedStart?.jobId ?? params.get("job")
+      const sharerUserId = parsedStart?.sharerUserId ?? params.get("ref")
+      const openedViaShare = Boolean(parsedStart || sharerUserId)
 
       // Match exact ID or short prefix (8+ chars) to stay within Telegram's 64-char startapp limit
       const matchedJob = targetId
@@ -179,19 +181,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (matchedJob) {
         deepLinkChecked.current = true
-        trackEvent("job_opened", { job_id: matchedJob.id, source: parsedStart ? "share" : "url" })
-        if (parsedStart) {
+        trackEvent("job_opened", { job_id: matchedJob.id, source: openedViaShare ? "share" : "url" })
+        trackUsageEvent("job_opened", { job_id: matchedJob.id })
+        if (openedViaShare) {
           setOpenedFromShare(true)
           trackEvent("shared_job_opened", {
             job_id: matchedJob.id,
-            ...(parsedStart.sharerUserId ? { sharer_user_id: parsedStart.sharerUserId } : {}),
+            ...(sharerUserId ? { sharer_user_id: sharerUserId } : {}),
           })
+          trackUsageEvent("shared_job_opened", { job_id: matchedJob.id })
           try {
             if (!localStorage.getItem("kg_first_open_recorded")) {
               localStorage.setItem("kg_first_open_recorded", "1")
               trackEvent("new_user_from_share", {
                 job_id: matchedJob.id,
-                ...(parsedStart.sharerUserId ? { sharer_user_id: parsedStart.sharerUserId } : {}),
+                ...(sharerUserId ? { sharer_user_id: sharerUserId } : {}),
               })
             }
           } catch {
@@ -250,6 +254,70 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       setTelegramUser(user)
 
+      const sharedStart = parseJobStartParam(getStartParam())
+      const startupParams = typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null
+      const sharedJobId = sharedStart?.jobId ?? startupParams?.get("job") ?? undefined
+      const arrivedFromShare = Boolean(sharedStart || startupParams?.get("ref"))
+      const recordFirstUserOpen = (isBrandNew: boolean) => {
+        if (!user) return
+        const localKey = "kg_n8n_new_user_" + user.id
+        const cloudKey = "kg_n8n_new_user_seen_v1"
+        const cloud = (window as any).Telegram?.WebApp?.CloudStorage
+        const markCloudSeen = () => {
+          try {
+            cloud?.setItem?.(cloudKey, "1", () => {})
+          } catch {
+            // Local per-user storage remains the fallback.
+          }
+        }
+        const emitFirstOpen = () => {
+          trackUsageEvent("new_user")
+          if (arrivedFromShare && sharedJobId) {
+            trackUsageEvent("new_user_from_share", { job_id: sharedJobId })
+          }
+        }
+
+        let locallySeen = false
+        try {
+          locallySeen = Boolean(localStorage.getItem(localKey))
+          localStorage.setItem(localKey, "1")
+        } catch {
+          // Continue best-effort if local storage is unavailable.
+        }
+        if (!isBrandNew || locallySeen) {
+          markCloudSeen()
+          return
+        }
+
+        if (typeof cloud?.getItem !== "function") {
+          emitFirstOpen()
+          return
+        }
+
+        let settled = false
+        const finishCloudCheck = (wasSeen: boolean) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          if (wasSeen) return
+          try {
+            cloud.setItem(cloudKey, "1", emitFirstOpen)
+          } catch {
+            emitFirstOpen()
+          }
+        }
+        const timer = setTimeout(() => finishCloudCheck(false), 1200)
+        try {
+          cloud.getItem(cloudKey, (_error: unknown, value?: string) => {
+            finishCloudCheck(value === "1")
+          })
+        } catch {
+          finishCloudCheck(false)
+        }
+      }
+
       // Always land on Home regardless of whether the user has preferences or not.
       // Jobs start loading immediately; the For You tab shows onboarding inline
       // if no preferences are found.
@@ -267,6 +335,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
 
       if (storedPrefs) {
+        recordFirstUserOpen(false)
         // Fast path: we have local prefs → go straight to home, zero n8n calls.
         setPreferences(storedPrefs)
         setPrefsLoaded(true)
@@ -286,6 +355,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const hasSavedPrefs =
         profile && (profile.job_type || profile.field || profile.location)
+      recordFirstUserOpen(!hasSavedPrefs)
 
       if (hasSavedPrefs && profile) {
         const prefs: Preferences = {
@@ -415,6 +485,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const completeOnboarding = useCallback(
     async (prefs: Preferences) => {
       trackEvent("onboarding_done")
+      trackUsageEvent("onboarding_done")
       setPreferences(prefs)
       // Write to storage immediately so next open is instant.
       void savePreferencesToStorage(prefs)
@@ -458,6 +529,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const openJob = useCallback((id: string) => {
     trackEvent("job_opened", { job_id: id })
+    trackUsageEvent("job_opened", { job_id: id })
     setSelectedJobId(id)
     setScreen((current) => {
       if (current !== "job-details") setPreviousScreen(current)

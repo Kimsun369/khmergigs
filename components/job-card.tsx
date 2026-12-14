@@ -1,10 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Bookmark, Share2, Check, Wallet, ExternalLink, Building2, MapPin, Briefcase, Layers3, Award, Languages, CalendarDays, Tags, BadgeCheck, Sparkles, Send } from "lucide-react"
+import { Bookmark, Share2, Check, Wallet, Building2, MapPin, Briefcase, Layers3, Award, Languages, CalendarDays, Tags, BadgeCheck, Sparkles, Eye } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Job, RecommendedJob } from "@/lib/types"
-import { cn, getCompanyInitials, getCompanyColorIndex, openApplyUrl, shareJob, trackEvent } from "@/lib/utils"
+import { cn, getCompanyInitials, getCompanyColorIndex, shareJob, trackEvent, trackUsageEvent } from "@/lib/utils"
 import { resolveSource } from "@/lib/sources"
 import { SourceBadge } from "@/components/source-badge"
 import { SourceLogoIcon } from "@/components/source-logos"
@@ -153,18 +153,17 @@ export function JobCard({
 }: JobCardProps) {
   const [copied, setCopied] = useState(false)
   const [translated, setTranslated] = useState<Record<string, string>>({})
-  const { locale } = useApp()
-  const notProvided = t("Not provided", locale)
+  const { locale, openJob } = useApp()
 
   // Clean data fields
   const company = cleanText(job.company)
   const rawLocation = cleanText(job.locationLabel)
   const location = rawLocation ? formatLocationDisplay(rawLocation, locale) : null
-  const type = cleanText(job.typeLabel) ?? "Full-time"
+  const type = cleanText(job.typeLabel)
   const field = cleanText(job.fieldLabel)
   const seniority = cleanText(job.seniority)
   const salary = cleanText(job.salary)
-  const posted = isExpired ? "Closed" : (cleanText(job.postedAgo) ?? "Recently")
+  const posted = isExpired ? "Closed" : cleanText(job.postedAgo)
   const closingDate = formatDateLabel(cleanText(job.closingDate), locale)
   const fetchedDate = formatDateLabel(cleanText(job.fetchedAt), locale)
   const skills = cleanText(job.skills)?.split(/[,;|]/).map((skill) => skill.trim()).filter(Boolean) ?? []
@@ -173,7 +172,6 @@ export function JobCard({
 
   // Centralized source configuration (verified from API dataset)
   const source = resolveSource(job.source, job.applyUrl)
-  const sourceUrl = job.applyUrl?.trim() || source?.telegramUrl || (source?.domain ? `https://${source.domain}` : "")
 
   useEffect(() => {
     if (locale !== "km") {
@@ -208,14 +206,15 @@ export function JobCard({
 
   async function handleShare(e: React.MouseEvent) {
     e.stopPropagation()
-    trackEvent("job_shared", { job_id: job.id, job_title: job.title })
+    trackEvent("job_shared", { job_id: job.id, job_title: job.title, source: "share_button" })
+    trackUsageEvent("job_shared", { job_id: job.id, source: "share_button" })
     haptic("light")
 
     const result = await shareJob(job)
     if (result === "clipboard") {
       setCopied(true)
       haptic("success")
-      onToast?.(locale === "km" ? "បានចម្លងព័ត៌មានការងារ និងតំណភ្ជាប់" : "Job details & link copied!")
+      onToast?.(locale === "km" ? "បានចម្លងព័ត៌មានការងារ" : "Job details copied!")
       setTimeout(() => setCopied(false), 2000)
     } else if (result === "telegram") {
       haptic("success")
@@ -233,14 +232,9 @@ export function JobCard({
     onToast?.(locale === "km" ? (saved ? "បានដកចេញពីការងារដែលបានរក្សាទុក" : "បានរក្សាទុកការងារនេះ") : (saved ? "Removed from saved" : "Saved to your list"))
   }
 
-  function handleOpenSource(e: React.MouseEvent) {
+  function handleViewDetails(e: React.MouseEvent) {
     e.stopPropagation()
-    if (!sourceUrl) {
-      onToast?.(locale === "km" ? "មិនមានតំណភ្ជាប់ទៅប្រភពការងារនេះទេ" : "No source link is available for this job.")
-      return
-    }
-    trackEvent("job_source_opened", { job_id: job.id, job_title: job.title, source: source?.id || "direct" })
-    openApplyUrl(sourceUrl)
+    openJob(job.id)
   }
 
   return (
@@ -287,9 +281,9 @@ export function JobCard({
                   ? locale === "km"
                     ? "ផ្ទាល់ពីក្រុមហ៊ុន"
                     : "Direct from company"
-                  : t("Source", locale)}
+                  : source ? t("Source", locale) : null}
               </p>
-              {job.isDirect && job.isVerifiedOrg && (
+              {job.isDirect && job.isVerifiedOrg === true && (
                 <BadgeCheck className="h-3.5 w-3.5 text-blue-500" aria-label="Verified organization" />
               )}
             </div>
@@ -298,7 +292,7 @@ export function JobCard({
                 ? company
                 : source
                 ? <SourceBadge source={source} size="sm" showLogo={false} />
-                : notProvided}
+                : null}
             </p>
           </div>
         </div>
@@ -353,7 +347,7 @@ export function JobCard({
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl bg-secondary/35 p-3.5">
         {company && <JobInfo className="col-span-2" icon={<Building2 className="h-4 w-4" />} label={t("Organisation", locale)} value={company} />}
         {field && <JobInfo icon={<Layers3 className="h-4 w-4" />} label={t("Sector", locale)} value={locale === "km" ? (translated.field || t(field, locale)) : field} />}
-        <JobInfo icon={<Briefcase className="h-4 w-4" />} label={t("Job Type", locale)} value={locale === "km" ? (translated.type || t(type, locale)) : type} />
+        {type && <JobInfo icon={<Briefcase className="h-4 w-4" />} label={t("Job Type", locale)} value={locale === "km" ? (translated.type || t(type, locale)) : type} />}
         {seniority && <JobInfo icon={<Award className="h-4 w-4" />} label={t("Seniority", locale)} value={locale === "km" ? (translated.seniority || seniority) : seniority} />}
         {language && <JobInfo icon={<Languages className="h-4 w-4" />} label={t("Languages Required", locale)} value={locale === "km" ? (translated.language || language) : language} />}
         {closingDate && <JobInfo icon={<CalendarDays className="h-4 w-4" />} label={t("Closing Date", locale)} value={closingDate} />}
@@ -377,31 +371,22 @@ export function JobCard({
 
       {/* ── 6. Footer: Source Attribution & 1-Tap Share ── */}
       <div className="mt-3.5 border-t border-border/60 pt-3">
-        <div className="flex min-w-0 justify-end">
+        {posted && <div className="flex min-w-0 justify-end">
           <span className="shrink-0 text-xs text-muted-foreground">
-            {t("Posted", locale)}: {formatPostedLabel(posted, locale, job.postedAt)}
+            {t(isExpired ? "Closed" : "Posted", locale)}{!isExpired && ": " + formatPostedLabel(posted, locale, job.postedAt)}
           </span>
-        </div>
+        </div>}
 
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={handleOpenSource}
-            disabled={!sourceUrl}
-            className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 text-center text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={handleViewDetails}
+            className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 text-center text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.99]"
           >
             <span>
-              {job.isDirect
-                ? locale === "km"
-                  ? "ដាក់ពាក្យឥឡូវនេះ"
-                  : "Apply Now"
-                : t("View original job", locale)}
+              {locale === "km" ? "មើលព័ត៌មានការងារ" : "View job details"}
             </span>
-            {job.isDirect ? (
-              <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
+            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
           <button
             type="button"

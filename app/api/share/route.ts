@@ -1,7 +1,7 @@
 import crypto from "node:crypto"
 import { NextResponse } from "next/server"
 import { getAllJobs } from "@/lib/api"
-import { buildShareCardText, SHARE_CARD_LABELS } from "@/lib/utils"
+import { buildJobUrl, buildWebJobUrl, buildShareCardText, SHARE_CARD_LABELS } from "@/lib/utils"
 
 function verifyTelegramInitData(initData: string, botToken: string): number | null {
   if (!initData || !botToken) return null
@@ -67,14 +67,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 })
     }
 
-    const appShortName = process.env.NEXT_PUBLIC_TG_APP_SHORT_NAME?.trim() || "app"
+    // Preserve the existing live launch target. Test mode requires test bot/site
+    // configuration and never falls back to a live destination.
+    const deepLink = process.env.KG_APP_ENV === "test"
+      ? buildJobUrl(job.id, userId)
+      : buildWebJobUrl(job.id, userId)
+    if (!deepLink) {
+      return NextResponse.json({ error: "Missing test Mini App URL configuration" }, { status: 503 })
+    }
     const shortId = job.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 12)
-    const baseParam = `job_${shortId}`
-    const withRef = `${baseParam}_r_${userId}`
-    const startParam = withRef.length <= 64 ? withRef : baseParam
-    const deepLink = `https://t.me/khmergigbot/${appShortName}?startapp=${startParam}`
 
-    const messageText = buildShareCardText(job, { html: true })
+    const messageText = await buildShareCardText(job, { html: true })
     const title = (job.title ?? "").replace(/\*/g, "").trim()
 
     const tgRes = await fetch(

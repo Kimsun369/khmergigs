@@ -23,13 +23,23 @@ const JOBS_URL =
 
 // ─── n8n / Worker endpoints (kept only for the two remaining calls) ───────────
 
-const WORKER_BASE = "https://khmergigs-api.misty-river-049a.workers.dev"
+const LIVE_WORKER_BASE_URL = "https://khmergigs-api.misty-river-049a.workers.dev"
+const TEST_APP = process.env.KG_APP_ENV === "test"
+const configuredWorkerBaseUrl = process.env.NEXT_PUBLIC_WORKER_BASE_URL?.trim().replace(/\/+$/, "")
+const configuredWorkerIsLive = Boolean(
+  configuredWorkerBaseUrl &&
+  (configuredWorkerBaseUrl === LIVE_WORKER_BASE_URL || configuredWorkerBaseUrl.startsWith(LIVE_WORKER_BASE_URL + "/")),
+)
+// Test mode fails closed: without a test Worker, profile reads/writes stay local.
+const WORKER_BASE = TEST_APP
+  ? configuredWorkerIsLive ? "" : configuredWorkerBaseUrl || ""
+  : configuredWorkerBaseUrl || LIVE_WORKER_BASE_URL
 /** Kept exported in case other files import it. */
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://khmergigs.app.n8n.cloud"
-const SAVE_PREFS_WORKER_URL = `${WORKER_BASE}/preferences/save`
-const PROFILE_WORKER_URL = `${WORKER_BASE}/profile`
-const SAVED_WORKER_URL = `${WORKER_BASE}/saved`
+const SAVE_PREFS_WORKER_URL = WORKER_BASE ? WORKER_BASE + "/preferences/save" : ""
+const PROFILE_WORKER_URL = WORKER_BASE ? WORKER_BASE + "/profile" : ""
+const SAVED_WORKER_URL = WORKER_BASE ? WORKER_BASE + "/saved" : ""
 
 // ─── Normalization lookup tables ──────────────────────────────────────────────
 
@@ -125,22 +135,60 @@ function postedAgo(raw: string): string {
 }
 
 /** Maps one raw jobs.json row to the app's Job type. Returns null if id or title is missing. */
-function mapRawJob(raw: Record<string, string>): Job | null {
-  const id = raw["id"]?.trim()
-  const title = raw["title"]?.trim()
+function rawText(raw: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = raw[key]
+    if (typeof value === "string" && value.trim()) return value.trim()
+    if (typeof value === "number" && Number.isFinite(value)) return String(value)
+    if (Array.isArray(value)) {
+      const items = value.map((item) => String(item ?? "").trim()).filter(Boolean)
+      if (items.length) return items.join(", ")
+    }
+  }
+  return ""
+}
+
+function rawList(raw: Record<string, unknown>, ...keys: string[]): string[] | undefined {
+  for (const key of keys) {
+    const value = raw[key]
+    if (Array.isArray(value)) {
+      const items = value.map((item) => String(item ?? "").trim()).filter(Boolean)
+      if (items.length) return items
+    }
+    if (typeof value === "string" && value.trim()) {
+      const text = value.trim()
+      try {
+        const parsed: unknown = JSON.parse(text)
+        if (Array.isArray(parsed)) {
+          const items = parsed.map((item) => String(item ?? "").trim()).filter(Boolean)
+          if (items.length) return items
+        }
+      } catch {
+        // Treat non-JSON descriptions as plain text below.
+      }
+      const items = text.split(/\r?\n|\s*[•●▪]\s*/).map((item) => item.trim()).filter(Boolean)
+      if (items.length) return items
+    }
+  }
+  return undefined
+}
+
+function mapRawJob(raw: Record<string, unknown>): Job | null {
+  const id = rawText(raw, "id")
+  const title = rawText(raw, "title")
   if (!id || !title) return null
 
-  const company = raw["company"]?.trim()
+  const company = rawText(raw, "company", "organisation", "organization")
   const companyDisplay =
     !company || company === "N/A" ? "Company not listed" : company
 
-  const rawLocation = raw["location"] ?? ""
+  const rawLocation = rawText(raw, "location")
   const locationKey = normalizeLocation(rawLocation)
   // Use the raw text if it's more specific than the generic label.
   const locationLabel =
     rawLocation.trim().length > 0 ? rawLocation.trim() : locationLabels[locationKey]
 
-  const jobTypeRaw = raw["jobType"] ?? ""
+  const jobTypeRaw = rawText(raw, "jobType", "job_type", "type")
   const typeKey = normalizeType(jobTypeRaw)
   const hasKnownJobType = /full|part|intern|freelance|contract/i.test(jobTypeRaw)
   const typeLabel = hasKnownJobType
@@ -149,29 +197,16 @@ function mapRawJob(raw: Record<string, string>): Job | null {
       ? ""
       : jobTypeRaw.trim()
 
-  const sectorRaw = raw["sector"] ?? ""
+  const sectorRaw = rawText(raw, "sector", "field")
   const fieldKey = normalizeField(sectorRaw)
 
   // Prefer the publisher's original timestamp over any time the feed importer
   // refreshed the row. Telegram scraper feeds should populate one of these
   // source-date fields when available.
   const rawPostedAt =
-    raw["telegramPostedAt"]?.trim() ||
-    raw["telegramMessageDate"]?.trim() ||
-    raw["telegramDate"]?.trim() ||
-    raw["messageDate"]?.trim() ||
-    raw["sourcePostedAt"]?.trim() ||
-    raw["sourceDate"]?.trim() ||
-    raw["publishedAt"]?.trim() ||
-    raw["published_at"]?.trim() ||
-    raw["publishedDate"]?.trim() ||
-    raw["postedDate"]?.trim() ||
-    raw["datePosted"]?.trim() ||
-    raw["posted_at"]?.trim() ||
-    raw["postDate"]?.trim() ||
-    raw["post_date"]?.trim() ||
-    raw["date"]?.trim() ||
-    raw["postedAt"]?.trim() ||
+    rawText(raw, "telegramPostedAt", "telegramMessageDate", "telegramDate", "messageDate",
+      "sourcePostedAt", "sourceDate", "publishedAt", "published_at", "publishedDate",
+      "postedDate", "datePosted", "posted_at", "postDate", "post_date", "date", "postedAt") ||
     ""
   const normalizedPostedAt = normalizePostingTimestamp(rawPostedAt)
 
@@ -181,22 +216,24 @@ function mapRawJob(raw: Record<string, string>): Job | null {
     company: companyDisplay,
     locationKey,
     locationLabel,
-    type: typeKey,
+    type: hasKnownJobType ? typeKey : null,
     typeLabel,
     fieldKey,
     fieldLabel: sectorRaw.trim() || fieldLabels[fieldKey],
-    salary: raw["salary"] ?? "",
-    applyUrl: raw["applyUrl"] ?? "",
+    salary: rawText(raw, "salary"),
+    applyUrl: rawText(raw, "applyUrl", "apply_url", "link", "url"),
+    summary: rawText(raw, "summary", "description", "jobDescription", "job_description") || undefined,
+    responsibilities: rawList(raw, "responsibilities", "duties"),
+    requirements: rawList(raw, "requirements", "qualifications"),
+    benefits: rawList(raw, "benefits", "perks"),
     postedAgo: postedAgo(normalizedPostedAt),
     postedAt: normalizedPostedAt,
-    fetchedAt: normalizePostingTimestamp(
-      raw["dateFetched"]?.trim() || raw["date_fetched"]?.trim() || raw["fetchedAt"]?.trim() || "",
-    ),
-    seniority: raw["seniority"] || undefined,
-    skills: raw["skills"] || undefined,
-    language: raw["language"] || undefined,
-    source: raw["source"] || undefined,
-    closingDate: raw["closingDate"] || undefined,
+    fetchedAt: normalizePostingTimestamp(rawText(raw, "dateFetched", "date_fetched", "fetchedAt")),
+    seniority: rawText(raw, "seniority") || undefined,
+    skills: rawText(raw, "skills") || undefined,
+    language: rawText(raw, "language", "languages") || undefined,
+    source: rawText(raw, "source", "source_name") || undefined,
+    closingDate: rawText(raw, "closingDate", "closing_date", "deadline") || undefined,
   }
 }
 
@@ -220,26 +257,28 @@ export async function getAllJobs(): Promise<Job[]> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 10_000)
     try {
-      // Plain GET with no custom headers to avoid a CORS preflight.
-      const res = await fetch(JOBS_URL, { signal: controller.signal })
+      // Fetch the public feed and direct listings together to reduce startup latency.
+      const directRequest = typeof window !== "undefined"
+        ? fetch("/api/jobs/direct", { cache: "no-store" }).catch(() => null)
+        : Promise.resolve(null)
+      const [res, directRes] = await Promise.all([
+        fetch(JOBS_URL, { signal: controller.signal }),
+        directRequest,
+      ])
       if (!res.ok) throw new Error(`jobs.json fetch failed: ${res.status}`)
-      const data = (await res.json()) as { jobs: Record<string, string>[] }
+      const data = (await res.json()) as { jobs: Record<string, unknown>[] }
       const externalJobs = (data.jobs ?? []).reduce<Job[]>((acc, raw) => {
         const j = mapRawJob(raw)
         if (j) acc.push(j)
         return acc
       }, [])
 
-      // Fetch active direct company jobs if running in client environment
       let directJobs: Job[] = []
-      if (typeof window !== "undefined") {
+      if (directRes) {
         try {
-          const directRes = await fetch("/api/jobs/direct", { cache: "no-store" })
           if (directRes.ok) {
             const directData = await directRes.json()
-            if (Array.isArray(directData.jobs)) {
-              directJobs = directData.jobs
-            }
+            if (Array.isArray(directData.jobs)) directJobs = directData.jobs
           }
         } catch {
           // Graceful degradation if direct endpoint fails
@@ -267,7 +306,8 @@ export async function getAllJobs(): Promise<Job[]> {
 
 // ─── Client-side scoring / recommendations ────────────────────────────────────
 
-const MAX_JOB_AGE_MS = 90 * 24 * 60 * 60 * 1000
+const MAX_JOB_AGE_MS = 30 * 24 * 60 * 60 * 1000
+export const MATCH_MIN = 0
 
 function parseJobDate(value?: string): number | undefined {
   if (!value) return undefined
@@ -282,7 +322,7 @@ function parseJobDate(value?: string): number | undefined {
 
 /**
  * Exclude listings past their stated closing date. For listings without one,
- * use publisher posting date, then first fetched date, as a 90-day stale cutoff.
+ * use publisher posting date, then first fetched date, as a 30-day stale cutoff.
  */
 export function isJobExpired(job: Pick<Job, "closingDate" | "postedAt" | "fetchedAt">, now = Date.now()): boolean {
   const closingTimestamp = parseJobDate(job.closingDate)
@@ -316,16 +356,19 @@ export async function getRecommendations(
     if (prefs.field && (job.fieldKey === prefs.field || job.fieldKey === "any")) matchedPreferenceCount += 1
     if (prefs.location && (job.locationKey === prefs.location || job.locationKey === "remote")) matchedPreferenceCount += 1
 
-    scored.push({ job, matchedPreferenceCount, preferenceCount })
+    if (preferenceCount > 0 && matchedPreferenceCount / preferenceCount > MATCH_MIN) {
+      scored.push({ job, matchedPreferenceCount, preferenceCount })
+    }
   }
 
-  // Sort by score desc, then by postedAgo string (we stored ISO date in postedAgo fallback,
-  // but we have no raw date in Job; sort by title as secondary stable key).
+  // Sort equal scores by publisher date, newest first.
   scored.sort((a, b) => {
     const aMatch = a.preferenceCount ? a.matchedPreferenceCount / a.preferenceCount : 0
     const bMatch = b.preferenceCount ? b.matchedPreferenceCount / b.preferenceCount : 0
     if (bMatch !== aMatch) return bMatch - aMatch
-    return 0 // preserve original order (jobs.json is already newest-first from n8n)
+    const aDate = parseJobDate(a.job.postedAt) ?? parseJobDate(a.job.fetchedAt) ?? 0
+    const bDate = parseJobDate(b.job.postedAt) ?? parseJobDate(b.job.fetchedAt) ?? 0
+    return bDate - aDate
   })
 
   const top10 = scored.slice(0, 10)
@@ -409,6 +452,10 @@ export async function saveUserPreferences(
   telegramUserId?: number,
   _telegramUser?: Pick<TelegramUser, "first_name" | "username">,
 ): Promise<SavePreferencesResult> {
+  if (!SAVE_PREFS_WORKER_URL) {
+    return { success: true, userId: telegramUserId ? String(telegramUserId) : "" }
+  }
+
   try {
     await postJson(SAVE_PREFS_WORKER_URL, {
       initData: getInitData(),
@@ -435,6 +482,7 @@ export async function saveUserPreferences(
  * function is never called again for that user.
  */
 export async function getUserProfile(telegramUserId: number): Promise<UserProfile | null> {
+  if (!PROFILE_WORKER_URL) return null
   try {
     const data = await postJson<{ success: boolean; user: any | null }>(
       PROFILE_WORKER_URL,
@@ -461,7 +509,7 @@ export async function getUserProfile(telegramUserId: number): Promise<UserProfil
  * Only called once for existing users who have no "saved_count" key in storage yet.
  */
 export async function getSavedJobs(telegramUserId?: number): Promise<Job[]> {
-  if (!telegramUserId) return []
+  if (!telegramUserId || !SAVED_WORKER_URL) return []
   try {
     const data = await postJson<{ success: boolean; jobs: Job[] }>(SAVED_WORKER_URL, {
       initData: getInitData(),

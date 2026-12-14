@@ -15,7 +15,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useApp } from "@/components/app-provider"
 import type { Job } from "@/lib/types"
-import { cn, openApplyUrl, shareJob, getCompanyInitials, getCompanyColorIndex, trackEvent } from "@/lib/utils"
+import { cn, openApplyUrl, shareJob, getCompanyInitials, getCompanyColorIndex, trackEvent, trackUsageEvent } from "@/lib/utils"
 import { resolveSource } from "@/lib/sources"
 import { SourceBadge } from "@/components/source-badge"
 import { t, translateDynamicToKhmer, formatLocationDisplay, formatSalaryDisplay } from "@/lib/translation"
@@ -89,13 +89,14 @@ export function JobDetailsScreen() {
     setTimeout(() => setToast(null), 2200)
   }
 
-  async function handleShare() {
+  async function handleShare(source: "share_button" | "not_for_you" = "share_button") {
     if (!job || sharing) return
     setSharing(true)
-    trackEvent("job_shared", { job_id: job.id, job_title: job.title, source: "details" })
+    trackEvent("job_shared", { job_id: job.id, job_title: job.title, source })
+    trackUsageEvent("job_shared", { job_id: job.id, source })
     const result = await shareJob(job)
     setSharing(false)
-    if (result === "clipboard") showToast(locale === "km" ? "បានចម្លងតំណការងារ" : "Job link & source copied!")
+    if (result === "clipboard") showToast(locale === "km" ? "បានចម្លងព័ត៌មានការងារ" : "Job details copied!")
     else if (result === "telegram") showToast(locale === "km" ? "កំពុងបើក Telegram ដើម្បីចែករំលែក..." : "Opening Telegram share...")
     else if (result === "failed") showToast(locale === "km" ? "មិនអាចចែករំលែកបានទេ។ សូមព្យាយាមម្ដងទៀត។" : "Could not share — try again")
   }
@@ -156,14 +157,22 @@ export function JobDetailsScreen() {
     )
   }
 
-  const isGenericCompany = !job.company || job.company === "N/A" || job.company === "Company not listed"
-  const displayCompany = isGenericCompany ? t("Company not specified", locale) : job.company
+  const isGenericCompany = !job.company || ["n/a", "not provided", "not specified", "not listed", "company not listed", "unknown"].includes(job.company.trim().toLowerCase())
+  const displayCompany = isGenericCompany ? "" : job.company
   const avatarIdx = getCompanyColorIndex(job.company)
   const palette = COMPANY_PALETTES[avatarIdx % COMPANY_PALETTES.length]
   const initials = getCompanyInitials(job.company)
 
   const hasMatchData = "match" in job
   const matchPct = hasMatchData ? Math.round((job as any).match) : null
+  const isWeakMatch = matchPct !== null && matchPct < 50
+  // The prepared card with its LAUNCH button is available in Telegram Mini Apps
+  // that support shareMessage and provide initData for the existing API flow.
+  const canSharePreparedCard = (() => {
+    if (typeof window === "undefined") return false
+    const tg = (window as any).Telegram?.WebApp
+    return typeof tg?.shareMessage === "function" && Boolean(tg?.initData)
+  })()
   const matchedPreferenceCount = hasMatchData ? Number((job as any).matchedPreferenceCount ?? 0) : 0
   const preferenceCount = hasMatchData ? Number((job as any).preferenceCount ?? 0) : 0
 
@@ -183,7 +192,7 @@ export function JobDetailsScreen() {
           <ArrowLeft className="h-4 w-4" />
         </button>
 
-        <span className="flex-1 truncate text-sm font-semibold text-foreground px-1">
+        <span className="min-w-0 flex-1 break-words px-1 text-sm font-semibold leading-snug text-foreground">
           {displayCompany}
         </span>
         <div className="flex items-center gap-1.5">
@@ -211,9 +220,18 @@ export function JobDetailsScreen() {
             <h1 className="text-xl font-bold leading-snug text-foreground text-pretty">
               {locale === "km" ? (translatedDetails.title || job.title) : job.title}
             </h1>
-            <p className="mt-1 text-sm font-medium text-muted-foreground">{displayCompany}</p>
+            {displayCompany && <p className="mt-1 text-sm font-medium text-muted-foreground">{displayCompany}</p>}
           </div>
         </div>
+
+        {canSharePreparedCard && isWeakMatch && (
+          <NotForYouShareBox
+            prominent={isWeakMatch}
+            locale={locale}
+            onShare={() => handleShare("not_for_you")}
+            disabled={sharing}
+          />
+        )}
 
         {/* Match indicator (Transparent & verified) */}
         {matchPct !== null && (
@@ -246,9 +264,8 @@ export function JobDetailsScreen() {
           const isProvided = (val?: string | null) => {
             if (!val) return false
             const lower = val.trim().toLowerCase()
-            return Boolean(lower && lower !== "not specified" && lower !== "not provided" && lower !== "n/a")
+            return Boolean(lower && lower !== "not specified" && lower !== "not provided" && lower !== "not listed" && lower !== "company not listed" && lower !== "unknown" && lower !== "n/a")
           }
-          const effectiveType = isProvided(job.typeLabel) ? job.typeLabel : "Full-time"
           return (
             <div className="mt-4 grid grid-cols-2 gap-2">
               {isProvided(job.locationLabel) && (
@@ -259,12 +276,12 @@ export function JobDetailsScreen() {
                   locale={locale}
                 />
               )}
-              <Fact
+              {isProvided(job.typeLabel) && <Fact
                 icon={<Briefcase className="h-4 w-4" />}
                 label={t("Job type", locale)}
-                value={locale === "km" ? (isProvided(job.typeLabel) ? (translatedDetails.type || t(effectiveType, locale)) : t("Full-time", locale)) : effectiveType}
+                value={locale === "km" ? (translatedDetails.type || t(job.typeLabel, locale)) : job.typeLabel}
                 locale={locale}
-              />
+              />}
               {isProvided(job.salary) && (
                 <Fact
                   icon={<span className="text-xs font-bold leading-none">$</span>}
@@ -299,13 +316,15 @@ export function JobDetailsScreen() {
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-bold text-foreground truncate">
+                    <p className="break-words text-xs font-bold text-foreground">
                       {job.company}
                     </p>
-                    <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                    {job.isVerifiedOrg === true && <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
                   </div>
-                  <p className="text-[11px] text-muted-foreground truncate">
-                    {locale === "km" ? "ការងារផ្ទាល់ពីក្រុមហ៊ុនដែលបានផ្ទៀងផ្ទាត់ ✅" : "Direct posting from verified organization ✅"}
+                  <p className="break-words text-[11px] text-muted-foreground">
+                    {job.isVerifiedOrg === true
+                      ? locale === "km" ? "ការងារផ្ទាល់ពីក្រុមហ៊ុនដែលបានផ្ទៀងផ្ទាត់ ✅" : "Direct posting from verified organization ✅"
+                      : locale === "km" ? "ការប្រកាសការងារផ្ទាល់ពីក្រុមហ៊ុន" : "Direct employer posting"}
                   </p>
                 </div>
               </div>
@@ -321,19 +340,19 @@ export function JobDetailsScreen() {
                 <SourceBadge source={source} size="md" showLabel={false} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-semibold text-foreground truncate">
+                    <p className="break-words text-xs font-semibold text-foreground">
                       {t("Discovered on", locale)} {source.name}
                     </p>
                   </div>
                   {source.description && (
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    <p className="break-words text-[11px] text-muted-foreground">
                       {source.description}
                     </p>
                   )}
                 </div>
               </div>
               {source.domain && (
-                <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                <span className="max-w-28 shrink break-all text-right text-[11px] font-medium text-muted-foreground">
                   {source.domain}
                 </span>
               )}
@@ -361,7 +380,7 @@ export function JobDetailsScreen() {
         {/* Summary / description */}
         {job.summary && (
           <Section title={t("About the role", locale)}>
-            <p className="leading-relaxed text-sm text-muted-foreground text-pretty">{job.summary}</p>
+            <p className="break-words whitespace-pre-line text-sm leading-relaxed text-muted-foreground text-pretty">{job.summary}</p>
           </Section>
         )}
 
@@ -395,11 +414,15 @@ export function JobDetailsScreen() {
           </Section>
         )}
 
+        {canSharePreparedCard && !isWeakMatch && (
+          <NotForYouShareBox locale={locale} onShare={() => handleShare("not_for_you")} disabled={sharing} />
+        )}
+
         {/* Deadline / posted */}
-        <div className="mt-5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        {((job.closingDate && !["not specified", "not provided", "n/a", "unknown", "tbd"].includes(job.closingDate.trim().toLowerCase())) || job.postedAgo) && <div className="mt-5 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{job.closingDate ? (locale === "km" ? `ផុតកំណត់ ${job.closingDate}` : `Closes ${job.closingDate}`) : (locale === "km" ? `បានប្រកាស ${job.postedAgo}` : `Posted ${job.postedAgo}`)}</span>
-        </div>
+          <span>{job.closingDate && !["not specified", "not provided", "n/a", "unknown", "tbd"].includes(job.closingDate.trim().toLowerCase()) ? (locale === "km" ? `ផុតកំណត់ ${job.closingDate}` : `Closes ${job.closingDate}`) : (locale === "km" ? `បានប្រកាស ${job.postedAgo}` : `Posted ${job.postedAgo}`)}</span>
+        </div>}
       </main>
 
       {/* Footer actions */}
@@ -415,24 +438,24 @@ export function JobDetailsScreen() {
             {locale === "km" ? "មើលការងារបន្ថែម" : "See more jobs"}
           </Button>
         )}
-        <div className="flex gap-2">
+        <div className="grid grid-cols-[0.9fr_1fr_1.25fr] gap-2">
           <button
             type="button"
-            onClick={handleShare}
+            onClick={() => handleShare("share_button")}
             disabled={sharing}
             aria-label={t("Share this job", locale)}
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+            className="flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl border border-border bg-card px-2 py-2 text-center text-xs font-semibold leading-tight text-foreground transition-colors hover:bg-secondary disabled:opacity-50 sm:text-sm"
           >
             <Share2 className="h-5 w-5" />
             <span>{t("Share", locale)}</span>
           </button>
-          <button type="button" onClick={handleSave} aria-pressed={saved} className={cn("flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition-colors", saved ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-card text-foreground hover:bg-secondary")}>
-            <Bookmark className={cn("h-4 w-4", saved && "fill-current")} />
-            <span>{locale === "km" ? (saved ? "បានរក្សាទុក" : "រក្សាទុក") : (saved ? "Saved" : "Save")}</span>
+          <button type="button" onClick={handleSave} aria-pressed={saved} className={cn("flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center text-xs font-semibold leading-tight transition-colors sm:text-sm", saved ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-card text-foreground hover:bg-secondary")}>
+            <Bookmark className={cn("h-4 w-4 shrink-0", saved && "fill-current")} />
+            <span className="break-words">{locale === "km" ? (saved ? "បានរក្សាទុក" : "រក្សាទុក") : (saved ? "Saved" : "Save")}</span>
           </button>
           <Button
             size="lg"
-            className="h-12 flex-1 rounded-xl text-base font-bold tracking-tight shadow-sm"
+            className="h-auto min-h-12 min-w-0 whitespace-normal rounded-xl px-2 py-2 text-center text-sm font-bold leading-tight tracking-tight shadow-sm sm:text-base"
             onClick={handleApply}
           >
             {t("Apply Now", locale)}
@@ -452,6 +475,42 @@ export function JobDetailsScreen() {
   )
 }
 
+export function NotForYouShareBox({
+  locale,
+  prominent = false,
+  onShare,
+  disabled,
+}: {
+  locale: "en" | "km"
+  prominent?: boolean
+  onShare: () => void
+  disabled: boolean
+}) {
+  return (
+    <aside className={cn(
+      "rounded-xl border border-primary/20 bg-primary/5 shadow-2xs",
+      prominent ? "mt-4 p-4" : "mt-4 p-3",
+    )}>
+      <p className={cn("font-semibold text-foreground", prominent ? "text-sm" : "text-xs")}>
+        <span className="block">Not for you? Send it to someone who fits.</span>
+        <span className="mt-1 block" lang="km">មិនសមនឹងអ្នកទេ? ផ្ញើទៅអ្នកដែលសមស្រប។</span>
+      </p>
+      <button
+        type="button"
+        onClick={onShare}
+        disabled={disabled}
+        className={cn(
+          "mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-primary px-4 text-center text-sm font-bold text-primary-foreground shadow-md shadow-primary/30 ring-1 ring-primary/30 transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-50",
+          prominent && "shadow-lg shadow-primary/40",
+        )}
+      >
+        <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>Send to a friend · ផ្ញើទៅមិត្ត</span>
+      </button>
+    </aside>
+  )
+}
+
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -462,14 +521,12 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 function Fact({ icon, label, value, locale = "en" }: { icon: React.ReactNode; label: string; value: string; locale?: "en" | "km" }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card px-3 py-2.5 shadow-2xs">
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card px-3 py-2.5 shadow-2xs">
       <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
         {icon}
         {label}
       </span>
-      <span className="text-sm font-semibold text-foreground leading-snug truncate">
-        {value || t("Not specified", locale)}
-      </span>
+      <span className="break-words whitespace-normal text-sm font-semibold leading-snug">{value}</span>
     </div>
   )
 }

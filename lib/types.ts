@@ -41,7 +41,7 @@ export interface Job {
   company: string
   locationKey: LocationKey
   locationLabel: string
-  type: JobType
+  type: JobType | null
   typeLabel: string
   fieldKey: FieldKey
   fieldLabel: string
